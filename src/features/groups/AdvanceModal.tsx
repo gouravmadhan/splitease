@@ -25,8 +25,8 @@ export default function AdvanceModal({ member, onClose }: { member: Member | nul
       <div className="space-y-4">
         <div className="rounded-chip bg-receive-bg p-4 text-receive"><p className="text-sm">Total advance</p><p className="text-2xl font-bold">{formatINR(total)}</p></div>
         <div className="flex gap-2">
-          <input className={inputCls} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount ₹" aria-label="Advance amount" />
-          <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note" aria-label="Note" />
+          <input className={inputCls} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount in ₹" aria-label="Advance amount" />
+          <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" aria-label="Note" />
         </div>
         <Button className="w-full" disabled={add.isPending || !amount} onClick={() => add.mutate(undefined)}>Add advance</Button>
         {err && <p className="text-sm text-pay">{err.message}</p>}

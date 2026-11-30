@@ -6,6 +6,7 @@ import { today, useActiveGroup, useSave } from "@/lib/hooks";
 import { formatINR, rupeesToPaise } from "@/lib/money";
 import { CATEGORIES, type Expense, type Group, type Member } from "@/lib/types";
 import { Button, inputCls } from "@/components/ui/ui";
+import { DateField, SelectField } from "@/components/ui/fields";
 import { GroupSelect } from "@/components/ui/extra";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
@@ -63,17 +64,19 @@ export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, 
   return (
     <div className="space-y-3">
       {!eid && groups && <GroupSelect groups={groups} value={groupId} onChange={setGid} />}
+      <p className="text-center text-xs font-medium text-muted">Amount in ₹</p>
       <input inputMode="none" aria-label="Amount" placeholder="0" value={f.amount}
         onChange={(e) => AMOUNT_RE.test(e.target.value) && setF({ ...f, amount: e.target.value })}
         className="w-full bg-transparent text-center text-5xl font-bold text-pay outline-none placeholder:text-pay/40" />
       <input className={inputCls} placeholder="What was it for? (title)" value={f.title} onChange={(e) => onTitle(e.target.value)} />
-      <div className="grid grid-cols-2 gap-2">
-        <select aria-label="Category" className={inputCls} value={f.category} onChange={(e) => { setCatTouched(true); setAutoCat(false); setF({ ...f, category: e.target.value }); }}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
-        <input aria-label="Date" type="date" className={inputCls} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <SelectField required label="Category" placeholder="Select category" value={f.category} onChange={(v) => { setCatTouched(true); setAutoCat(false); setF({ ...f, category: v }); }}>
+          {CATEGORIES.map((c) => <option key={c}>{c}</option>)}</SelectField>
+        <DateField label="Expense date" placeholder="Select expense date" value={f.date} onChange={(v) => setF({ ...f, date: v })} />
       </div>
       {autoCat && <p className="-mt-1 flex items-center gap-1 px-1 text-xs text-muted"><Sparkles size={12} /> Category auto-detected from the title. Change it if needed.</p>}
-      <select aria-label="Paid by" className={inputCls} value={f.paidBy} onChange={(e) => setF({ ...f, paidBy: e.target.value })}>
-        {members.map((m) => <option key={m._id} value={m._id}>Paid by {m.name}</option>)}<option value="pool">Paid from advance pool</option></select>
+      <SelectField required label="Paid by" placeholder="Select payer" value={f.paidBy} onChange={(v) => setF({ ...f, paidBy: v })}>
+        {members.map((m) => <option key={m._id} value={m._id}>{m.name}</option>)}<option value="pool">Advance pool</option></SelectField>
       <div>
         <div className="mb-2 flex items-center justify-between text-sm"><span className="font-medium text-muted">Shared by {parts.length} {est && `(≈ ${est} each)`}</span>
           <button type="button" className="font-semibold text-primary" onClick={() => setParts(parts.length === members.length ? [] : members.map((m) => m._id))}>{parts.length === members.length ? "Clear" : "Select all"}</button></div>

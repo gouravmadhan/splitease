@@ -6,7 +6,7 @@ import { fmtDate } from "@/lib/hooks";
 import { formatINR } from "@/lib/money";
 import { CATEGORIES, type MemberRow, type MemberSummary } from "@/lib/types";
 import { BalanceBadge, Card } from "@/components/ui/extra";
-import { inputCls } from "@/components/ui/ui";
+import { DateField, SelectField } from "@/components/ui/fields";
 import { Bars, Donut, PaidVsShare } from "@/components/charts/charts";
 import AdvanceModal from "@/features/groups/AdvanceModal";
 import ExpenseEditSheet from "@/features/expenses/ExpenseEditSheet";
@@ -21,14 +21,14 @@ export default function MemberExpenses({ groupId }: { groupId: string }) {
   const base = new URLSearchParams(Object.entries({ from: f.from, to: f.to, category: f.category }).filter(([, v]) => v)).toString();
   const qs = openId ? `${base}${base ? "&" : ""}memberId=${openId}` : base;
   const { data, error } = useQuery({ queryKey: ["member-summary", groupId, qs], queryFn: () => api<MemberSummary>(`/groups/${groupId}/member-summary${qs ? `?${qs}` : ""}`) });
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const upd = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
 
   const filters = (
-    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-      <input aria-label="From date" type="date" className={inputCls} value={f.from} onChange={set("from")} />
-      <input aria-label="To date" type="date" className={inputCls} value={f.to} onChange={set("to")} />
-      <select aria-label="Category" className={inputCls} value={f.category} onChange={set("category")}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
-      {!openId && <select aria-label="Member" className={inputCls} value={f.memberId} onChange={set("memberId")}><option value="">All members</option>{data?.members.map((m) => <option key={m.memberId} value={m.memberId}>{m.name}</option>)}</select>}
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <DateField clearable label="From date" placeholder="Select from date" value={f.from} onChange={upd("from")} />
+      <DateField clearable label="To date" placeholder="Select to date" value={f.to} onChange={upd("to")} />
+      <SelectField label="Category" placeholder="All categories" value={f.category} onChange={upd("category")}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</SelectField>
+      {!openId && <SelectField label="Member" placeholder="All members" value={f.memberId} onChange={upd("memberId")}>{data?.members.map((m) => <option key={m.memberId} value={m.memberId}>{m.name}</option>)}</SelectField>}
     </div>
   );
   if (error) return <p className="rounded-card bg-pay-bg p-4 text-pay">{(error as Error).message}</p>;

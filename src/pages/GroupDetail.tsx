@@ -8,6 +8,7 @@ import { formatINR } from "@/lib/money";
 import type { Group, Member } from "@/lib/types";
 import { Button, inputCls } from "@/components/ui/ui";
 import { Card } from "@/components/ui/extra";
+import { SelectField } from "@/components/ui/fields";
 import { cn } from "@/lib/cn";
 import GroupForm from "@/features/groups/GroupForm";
 import MemberForm from "@/features/groups/MemberForm";
@@ -71,8 +72,8 @@ export default function GroupDetail() {
               <button aria-label={`Remove ${m.name}`} onClick={() => confirm(`Remove ${m.name}? Members with history are archived, not erased.`) && delMember.mutate(m._id)} className="grid h-9 w-9 place-items-center rounded-full text-pay"><Trash2 size={16} /></button>
             </li>))}</ul>
         </Card>
-        <Card><label className="block space-y-1.5"><span className="text-sm font-medium text-muted">You are (powers your dashboard totals)</span>
-          <select className={inputCls} value={group.meMemberId ?? ""} onChange={(e) => setMe.mutate(e.target.value)}><option value="">Not set</option>{members.map((m) => <option key={m._id} value={m._id}>{m.name}</option>)}</select></label></Card>
+        <Card><SelectField label="You are (powers your dashboard totals)" placeholder="Select who you are" value={group.meMemberId ?? ""} onChange={(v) => setMe.mutate(v)}>
+          {members.map((m) => <option key={m._id} value={m._id}>{m.name}</option>)}</SelectField></Card>
       </>}
 
       <GroupForm key={`g${editGroup}`} open={editGroup} onClose={() => setEditGroup(false)} group={group} />

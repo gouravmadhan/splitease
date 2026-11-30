@@ -8,6 +8,7 @@ import { formatINR, rupeesToPaise } from "@/lib/money";
 import type { Balances } from "@/lib/types";
 import { BalanceBadge, Card, Switch } from "@/components/ui/extra";
 import { Button, Field, Modal, inputCls } from "@/components/ui/ui";
+import { SelectField } from "@/components/ui/fields";
 
 const useBalances = (g: string) => useQuery({ queryKey: ["balances", g], queryFn: () => api<Balances>(`/groups/${g}/balances`) });
 
@@ -42,11 +43,11 @@ function SettleModal({ groupId, open, onClose, preset, people }: { groupId: stri
   const [key] = useState(() => crypto.randomUUID()); const [warn, setWarn] = useState("");
   const save = useSave(() => api(`/groups/${groupId}/settlements`, { method: "POST", body: JSON.stringify({ fromMemberId: from, toMemberId: to, amountPaise: rupeesToPaise(amt), date: today(), note: note || undefined, idempotencyKey: key }) }),
     [], (r) => { if (r.warning) { setWarn(r.warning); setTimeout(onClose, 1800); } else onClose(); });
-  const sel = (v: string, set: (x: string) => void, l: string) => <Field label={l}><select className={inputCls} value={v} onChange={(e) => set(e.target.value)}>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>;
+  const sel = (v: string, set: (x: string) => void, l: string, ph: string) => <SelectField required label={l} placeholder={ph} value={v} onChange={set}>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</SelectField>;
   return <Modal open={open} onClose={onClose} title="Record payment"><div className="space-y-4">
-    {sel(from, setFrom, "Who paid")}{sel(to, setTo, "Who received")}
-    <Field label="Amount in ₹ (partial is fine)"><input className={inputCls} inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} /></Field>
-    <Field label="Note (optional)"><input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+    {sel(from, setFrom, "Who paid", "Select payer")}{sel(to, setTo, "Who received", "Select receiver")}
+    <Field label="Amount in ₹ (partial is fine)"><input className={inputCls} inputMode="decimal" placeholder="e.g. 500" value={amt} onChange={(e) => setAmt(e.target.value)} /></Field>
+    <Field label="Note (optional)"><input className={inputCls} placeholder="e.g. UPI payment" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
     {preset && amt && <p className="text-sm text-muted">Remaining on this suggestion after this payment: <span className="font-semibold text-ink">{formatINR(Math.max(0, preset.amountPaise - rupeesToPaise(amt)))}</span></p>}
     {warn && <p className="rounded-chip bg-pay-bg p-3 text-sm text-pay">Saved. {warn}</p>}
     {save.error && <p className="text-sm text-pay">{(save.error as Error).message}</p>}

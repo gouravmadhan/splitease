@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { useGroups } from "@/lib/hooks";
 import { CATEGORIES, type Slice } from "@/lib/types";
 import { Card, GroupSelect } from "@/components/ui/extra";
-import { inputCls } from "@/components/ui/ui";
+import { DateField, SelectField } from "@/components/ui/fields";
 import { Bars, Donut, Trend } from "@/components/charts/charts";
 
 type A = { byMember: Slice[]; paidByMember: Slice[]; byCategory: Slice[]; overTime: Slice[]; byGroup: Slice[] };
@@ -18,11 +18,11 @@ export default function Reports() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Reports & analytics</h1>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <GroupSelect all groups={groups ?? []} value={g} onChange={setG} />
-        <select aria-label="Category" className={inputCls} value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
-        <input aria-label="From date" type="date" className={inputCls} value={from} onChange={(e) => setFrom(e.target.value)} />
-        <input aria-label="To date" type="date" className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} />
+        <SelectField label="Category" placeholder="All categories" value={cat} onChange={setCat}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</SelectField>
+        <DateField clearable label="From date" placeholder="Select from date" value={from} onChange={setFrom} />
+        <DateField clearable label="To date" placeholder="Select to date" value={to} onChange={setTo} />
       </div>
       {data && <div className="grid gap-4 lg:grid-cols-2">
         <C t="Share of expenses by member"><Donut data={data.byMember} /></C>

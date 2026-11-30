@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { describeBalance } from "@/lib/money";
-import { inputCls } from "./ui";
+import { SelectField } from "./fields";
 import type { Group } from "@/lib/types";
 
 export function BalanceBadge({ paise, className }: { paise: number; className?: string }) {
@@ -10,9 +10,12 @@ export function BalanceBadge({ paise, className }: { paise: number; className?: 
     d.tone === "pay" && "bg-pay-bg text-pay", d.tone === "receive" && "bg-receive-bg text-receive", d.tone === "settled" && "bg-page text-muted", className)}>{d.label}</span>;
 }
 export const Card = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cn("rounded-card bg-card p-5", className)}>{children}</div>;
-export function GroupSelect({ groups, value, onChange, all }: { groups: Group[]; value: string; onChange: (v: string) => void; all?: boolean }) {
-  return <select aria-label="Group" className={inputCls} value={value} onChange={(e) => onChange(e.target.value)}>
-    {all && <option value="">All groups</option>}{groups.map((g) => <option key={g._id} value={g._id}>{g.emoji} {g.name}</option>)}</select>;
+export function GroupSelect({ groups, value, onChange, all, label = "Group" }: { groups: Group[]; value: string; onChange: (v: string) => void; all?: boolean; label?: string }) {
+  return (
+    <SelectField label={label} placeholder={all ? "All groups" : "Select group"} required={!all} value={value} onChange={onChange}>
+      {groups.map((g) => <option key={g._id} value={g._id}>{g.emoji} {g.name}</option>)}
+    </SelectField>
+  );
 }
 
 export function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {

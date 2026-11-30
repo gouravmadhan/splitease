@@ -18,10 +18,10 @@ export default function MemberForm({ open, onClose, groupId, member }: { open: b
   return (
     <Modal open={open} onClose={onClose} title={member ? "Edit member" : "Add member"}>
       <div className="space-y-4">
-        <Field label="Name"><input className={inputCls} value={f.name} onChange={set("name")} autoFocus /></Field>
-        <Field label="Contact (optional)"><input className={inputCls} value={f.contact} onChange={set("contact")} inputMode="tel" /></Field>
-        {!member && <Field label="Initial advance in ₹ (optional)"><input className={inputCls} value={f.advance} onChange={set("advance")} inputMode="decimal" placeholder="5000" /></Field>}
-        <Field label="Notes (optional)"><input className={inputCls} value={f.notes} onChange={set("notes")} /></Field>
+        <Field label="Name"><input className={inputCls} placeholder="e.g. Rahul" value={f.name} onChange={set("name")} autoFocus /></Field>
+        <Field label="Contact (optional)"><input className={inputCls} value={f.contact} onChange={set("contact")} inputMode="tel" placeholder="Phone number or email" /></Field>
+        {!member && <Field label="Initial advance in ₹ (optional)"><input className={inputCls} value={f.advance} onChange={set("advance")} inputMode="decimal" placeholder="e.g. 5000" /></Field>}
+        <Field label="Notes (optional)"><input className={inputCls} placeholder="Anything worth remembering" value={f.notes} onChange={set("notes")} /></Field>
         {save.error && <p className="text-sm text-pay">{(save.error as Error).message}</p>}
         <Button className="w-full py-3" disabled={save.isPending} onClick={() => save.mutate(undefined)}>{member ? "Save changes" : "Add member"}</Button>
       </div>

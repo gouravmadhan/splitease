@@ -25,8 +25,8 @@ export default function GroupForm({ open, onClose, group }: { open: boolean; onC
               className={cn("grid h-11 w-11 place-items-center rounded-chip bg-page/60 text-xl", emoji === e && "ring-2 ring-primary")}>{e}</button>
           ))}
         </div>
-        <Field label="Group name"><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Goa trip" autoFocus /></Field>
-        <Field label="Description (optional)"><input className={inputCls} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+        <Field label="Group name"><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Goa trip" autoFocus /></Field>
+        <Field label="Description (optional)"><input className={inputCls} placeholder="What is this group for?" value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
         {save.error && <p className="text-sm text-pay">{(save.error as Error).message}</p>}
         <Button className="w-full py-3" disabled={save.isPending} onClick={() => save.mutate({ name, description: description || undefined, emoji })}>
           {group ? "Save changes" : "Create group"}
