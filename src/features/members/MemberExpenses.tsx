@@ -4,10 +4,11 @@ import { ArrowLeft } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtDate } from "@/lib/hooks";
 import { formatINR } from "@/lib/money";
-import { CATEGORIES, type MemberSummary } from "@/lib/types";
+import { CATEGORIES, type MemberRow, type MemberSummary } from "@/lib/types";
 import { BalanceBadge, Card } from "@/components/ui/extra";
 import { inputCls } from "@/components/ui/ui";
 import { Bars, Donut, PaidVsShare } from "@/components/charts/charts";
+import AdvanceModal from "@/features/groups/AdvanceModal";
 import ExpenseEditSheet from "@/features/expenses/ExpenseEditSheet";
 
 const Mini = ({ label, value }: { label: string; value: string }) => <div className="rounded-chip bg-page/50 p-3"><p className="text-xs text-muted">{label}</p><p className="font-bold">{value}</p></div>;
@@ -16,6 +17,7 @@ export default function MemberExpenses({ groupId }: { groupId: string }) {
   const [f, setF] = useState({ from: "", to: "", category: "", memberId: "" });
   const [openId, setOpenId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
+  const [advFor, setAdvFor] = useState<MemberRow | null>(null);
   const base = new URLSearchParams(Object.entries({ from: f.from, to: f.to, category: f.category }).filter(([, v]) => v)).toString();
   const qs = openId ? `${base}${base ? "&" : ""}memberId=${openId}` : base;
   const { data, error } = useQuery({ queryKey: ["member-summary", groupId, qs], queryFn: () => api<MemberSummary>(`/groups/${groupId}/member-summary${qs ? `?${qs}` : ""}`) });
@@ -74,26 +76,29 @@ export default function MemberExpenses({ groupId }: { groupId: string }) {
 
   // ---------- all members ----------
   const rows = f.memberId ? data.members.filter((m) => m.memberId === f.memberId) : data.members;
-  const tot = rows.reduce((t, m) => ({ paid: t.paid + m.paidPaise, share: t.share + m.sharePaise }), { paid: 0, share: 0 });
+  const tot = rows.reduce((t, m) => ({ paid: t.paid + m.paidPaise, share: t.share + m.sharePaise, adv: t.adv + m.advancePaise }), { paid: 0, share: 0, adv: 0 });
   return (
     <div className="space-y-3">
       {filters}
-      <Card className="overflow-x-auto p-3 sm:p-5">
-        <table className="w-full min-w-[520px] text-sm">
-          <thead><tr className="text-left text-xs text-muted"><th className="pb-2 font-medium">Member</th><th className="pb-2 text-right font-medium">Total paid</th><th className="pb-2 text-right font-medium">Expense share</th><th className="pb-2 text-right font-medium">Net balance</th><th className="pb-2 pl-3 text-right font-medium">Expenses</th></tr></thead>
-          <tbody>{rows.map((m) => (
-            <tr key={m.memberId} onClick={() => setOpenId(m.memberId)} className="cursor-pointer border-t border-line transition-colors hover:bg-page/60">
-              <td className="py-3"><button className="font-medium" onClick={(e) => { e.stopPropagation(); setOpenId(m.memberId); }}>{m.name}</button></td>
+      <AdvanceModal member={advFor ? { _id: advFor.memberId, groupId, name: advFor.name, advanceTotalPaise: advFor.advancePaise } : null} onClose={() => setAdvFor(null)} />
+      <Card className="overflow-x-auto p-0">
+        <div className="py-3 sm:py-4"><table className="w-full min-w-[660px] border-separate border-spacing-0 text-sm">
+          <thead><tr className="text-left text-xs text-muted"><th className="sticky -left-px bg-card pb-2 pr-3 z-10 pl-[17px] sm:pl-[21px] shadow-[6px_0_8px_-6px_rgba(0,0,0,0.35)] font-medium">Member</th><th className="pb-2 text-right font-medium">Total paid</th><th className="pb-2 text-right font-medium">Expense share</th><th className="pb-2 text-right font-medium">Advance</th><th className="pb-2 text-right font-medium">Net balance</th><th className="pb-2 pl-3 pr-4 text-right font-medium sm:pr-5">Expenses</th></tr></thead>
+          <tbody className="[&_td]:border-t [&_td]:border-line">{rows.map((m) => (
+            <tr key={m.memberId} onClick={() => setOpenId(m.memberId)} className="cursor-pointer transition-colors hover:bg-page/60">
+              <td className="sticky -left-px bg-card py-3 pr-3 z-10 pl-[17px] sm:pl-[21px] shadow-[6px_0_8px_-6px_rgba(0,0,0,0.35)]"><button className="font-medium" onClick={(e) => { e.stopPropagation(); setOpenId(m.memberId); }}>{m.name}</button></td>
               <td className="py-3 text-right font-semibold text-receive">{formatINR(m.paidPaise)}</td>
               <td className="py-3 text-right">{formatINR(m.sharePaise)}</td>
+              <td className="py-3 text-right"><button aria-label={`Advance history for ${m.name}`} onClick={(e) => { e.stopPropagation(); setAdvFor(m); }}
+                className="rounded-chip px-2 py-1 font-semibold underline decoration-dotted underline-offset-4 hover:bg-page">{formatINR(m.advancePaise)}</button></td>
               <td className="py-3 text-right"><BalanceBadge paise={m.netPaise} className="text-xs" /></td>
-              <td className="py-3 pl-3 text-right text-muted">{m.expenseCount}</td>
+              <td className="py-3 pl-3 pr-4 text-right text-muted sm:pr-5">{m.expenseCount}</td>
             </tr>))}
-            {!rows.length && <tr><td colSpan={5} className="py-6 text-center text-muted">No members yet.</td></tr>}</tbody>
-          {rows.length > 0 && <tfoot><tr className="border-t border-line font-bold"><td className="pt-3">Total</td><td className="pt-3 text-right">{formatINR(tot.paid)}</td><td className="pt-3 text-right">{formatINR(tot.share)}</td><td /><td className="pt-3 pl-3 text-right text-muted">{data.totals.expenseCount}</td></tr></tfoot>}
-        </table>
+            {!rows.length && <tr><td colSpan={6} className="py-6 text-center text-muted">No members yet.</td></tr>}</tbody>
+          {rows.length > 0 && <tfoot className="[&_td]:border-t [&_td]:border-line"><tr className="font-bold"><td className="sticky -left-px bg-card pt-3 pr-3 z-10 pl-[17px] sm:pl-[21px] shadow-[6px_0_8px_-6px_rgba(0,0,0,0.35)]">Total</td><td className="pt-3 text-right">{formatINR(tot.paid)}</td><td className="pt-3 text-right">{formatINR(tot.share)}</td><td className="pt-3 text-right">{formatINR(tot.adv)}</td><td /><td className="pt-3 pl-3 pr-4 text-right text-muted sm:pr-5">{data.totals.expenseCount}</td></tr></tfoot>}
+        </table></div>
       </Card>
-      <p className="px-1 text-xs text-muted">Tap a member for their breakdown. Paid is money a member actually paid; expenses paid from the advance pool are not counted as paid by anyone. Net balance always reflects the full group history.</p>
+      <p className="px-1 text-xs text-muted">Tap a member for their breakdown, or an advance amount for its history. Net balance = Total paid + Advance − Expense share, adjusted for settlements: green means the member gets money, red means they pay. Expenses paid from the advance pool are not counted as paid by anyone. Net balance always reflects the full group history; the other columns follow the filters.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card><h3 className="mb-3 font-semibold">Total paid by member</h3><Bars data={rows.map((m) => ({ name: m.name, valuePaise: m.paidPaise }))} /></Card>
         <Card><h3 className="mb-3 font-semibold">Contribution share</h3><Donut centre="Paid" data={rows.filter((m) => m.paidPaise > 0).map((m) => ({ name: m.name, valuePaise: m.paidPaise }))} /></Card>

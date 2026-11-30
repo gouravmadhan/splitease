@@ -68,3 +68,29 @@ describe("member detail", () => {
   });
   it("unknown member returns null", () => expect(memberDetail(raw, "nope")).toBeNull());
 });
+
+describe("advance column", () => {
+  const withExtra: Raw = { ...raw, advances: [...raw.advances, { _id: "a4", memberId: "G", amountPaise: 100000, date: d("2026-11-21T10:00:00"), note: "Top-up" }] };
+  it("includes initial and additional advances, and shows 0 when there are none", () => {
+    expect(row(summarizeMembers(withExtra), "G").advancePaise).toBe(600000);
+    const none = summarizeMembers({ ...raw, advances: [] });
+    expect(none.members.every((m) => m.advancePaise === 0)).toBe(true);
+  });
+  it("an advance edit changes only advance and net, by exactly the edited amount", () => {
+    const before = row(all2(raw), "G"), after = row(all2(withExtra), "G");
+    expect(after.advancePaise - before.advancePaise).toBe(100000);
+    expect(before.netPaise - after.netPaise).toBe(100000); // more advance => owes less / is owed more
+    expect(after.paidPaise).toBe(before.paidPaise); expect(after.sharePaise).toBe(before.sharePaise);
+  });
+  it("the spec formula (positive = receives) is exactly the engine balance with the sign flipped", () => {
+    for (const m of all2(raw).members) {
+      expect(-m.netPaise).toBe(m.paidPaise + m.advancePaise - m.sharePaise + m.settledOutPaise - m.settledInPaise);
+    }
+  });
+  it("a settlement is counted exactly once", () => {
+    const without = summarizeMembers({ ...raw, settlements: [] });
+    expect(row(without, "A").netPaise - row(all2(raw), "A").netPaise).toBe(30000);
+    expect(row(all2(raw), "G").netPaise - row(without, "G").netPaise).toBe(30000);
+  });
+});
+function all2(r: Raw) { return summarizeMembers(r); }
