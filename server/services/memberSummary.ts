@@ -34,7 +34,7 @@ export function summarizeMembers(raw: Raw, o: Opts = {}) {
   }
   const members = overall.map((r) => {
     const p = part.get(r.memberId);
-    return { memberId: r.memberId, name: r.name, paidPaise: p?.paidPaise ?? 0, sharePaise: p?.sharePaise ?? 0, advancePaise: p?.advancePaise ?? 0,
+    return { memberId: r.memberId, name: r.name, paidPaise: p?.paidPaise ?? 0, sharePaise: p?.sharePaise ?? 0, advancePaise: p?.advancePaise ?? 0, advanceGivenPaise: p?.advanceGivenPaise ?? 0, advanceReceivedPaise: p?.advanceReceivedPaise ?? 0,
       settledOutPaise: p?.settledOutPaise ?? 0, settledInPaise: p?.settledInPaise ?? 0, netPaise: r.balancePaise, expenseCount: counts.get(r.memberId) ?? 0 };
   });
   return { members, totals: { expenseCount: f.expenses.length, paidPaise: members.reduce((t, m) => t + m.paidPaise, 0), sharePaise: members.reduce((t, m) => t + m.sharePaise, 0) } };
@@ -59,10 +59,14 @@ export function memberDetail(raw: Raw, memberId: string, o: Opts = {}) {
   }
   return {
     member: row,
-    contributedPaise: row.paidPaise + row.advancePaise, // paid for expenses + advances, shown separately in the UI
+    contributedPaise: row.paidPaise + row.advancePaise, // paid for expenses + NET advances given, shown separately in the UI
     lines,
     categories: [...cat.values()].sort((a, b) => b.sharePaise - a.sharePaise),
-    advances: f.advances.filter((a) => id(a.memberId) === memberId).map((a) => ({ id: id(a._id), date: a.date, amountPaise: a.amountPaise, note: a.note })).sort(byDateDesc),
+    advances: f.advances.filter((a) => id(a.memberId) === memberId || (a.toMemberId && id(a.toMemberId) === memberId)).map((a) => {
+      const gave = id(a.memberId) === memberId;
+      return { id: id(a._id), date: a.date, amountPaise: a.amountPaise, note: a.note, direction: gave ? "given" : "received", legacy: !a.toMemberId,
+        otherName: gave ? (a.toMemberId ? names.get(id(a.toMemberId)) ?? "Former member" : "No recipient set") : names.get(id(a.memberId)) ?? "Former member" };
+    }).sort(byDateDesc),
     settlements: f.settlements.filter((s) => id(s.fromMemberId) === memberId || id(s.toMemberId) === memberId).map((s) => {
       const paid = id(s.fromMemberId) === memberId;
       return { id: id(s._id), date: s.date, direction: paid ? "paid" : "received", otherName: names.get(id(paid ? s.toMemberId : s.fromMemberId)) ?? "Former member", amountPaise: s.amountPaise, note: s.note };

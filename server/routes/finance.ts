@@ -3,6 +3,8 @@ import { z } from "zod";
 import { Group, Member, Expense, Settlement } from "../models/index.js";
 import { computeBalances, suggestSettlements } from "../services/balance.js";
 import { simplifyDebts } from "../services/simplify.js";
+import { checkParties, SETTLE_MSG } from "../services/parties.js";
+import { buildLedger } from "../services/ledgerBuild.js";
 import { loadLedger } from "../services/ledger.js";
 import { buildHistory, dayRange } from "../services/history.js";
 import { wrap, HttpError } from "./util.js";
@@ -10,14 +12,16 @@ import { wrap, HttpError } from "./util.js";
 export const finance = Router();
 
 finance.get("/groups/:gid/balances", wrap(async (req, res) => {
-  const { ledger, settlements } = await loadLedger(req.params.gid);
+  const { ledger, settlements, advances } = await loadLedger(req.params.gid);
   const c = computeBalances(ledger);
+  const legacy = advances.filter((a: any) => !a.toMemberId);
   const name = new Map(ledger.members.map((m) => [m.id, m.name]));
   const label = (s: { fromMemberId: string; toMemberId: string; amountPaise: number }) => ({ ...s, fromName: name.get(s.fromMemberId), toName: name.get(s.toMemberId) });
   const standard = suggestSettlements(c.rows).map(label);
   const simplified = simplifyDebts(c.rows, c.poolRemainingPaise).payments.map(label);
   res.json({
     ...c,
+    legacyAdvances: { count: legacy.length, totalPaise: legacy.reduce((t: number, a: any) => t + a.amountPaise, 0) },
     suggestions: standard,
     simplified,
     plan: {
@@ -30,20 +34,52 @@ finance.get("/groups/:gid/balances", wrap(async (req, res) => {
 }));
 
 const settleBody = z.object({
-  fromMemberId: z.string(), toMemberId: z.string(), amountPaise: z.number().int().positive("Amount must be greater than zero"),
+  fromMemberId: z.string({ required_error: "Choose who paid" }).min(1, "Choose who paid"),
+  toMemberId: z.string({ required_error: "Choose who received" }).min(1, "Choose who received"),
+  amountPaise: z.number({ required_error: "Enter the amount" }).int().positive("Amount must be greater than zero"),
   date: z.coerce.date().optional(), note: z.string().max(200).optional(), idempotencyKey: z.string().max(80).optional(),
 });
+const settleUpdate = settleBody.partial();
+
+/** Is this payment more than what is currently owed? Judged WITHOUT the settlement being edited, so an edit is compared fairly. */
+async function overSettlement(groupId: string, from: string, to: string, amount: number, excludeId?: string) {
+  const { members, expenses, advances, settlements } = await loadLedger(groupId);
+  const rows = computeBalances(buildLedger(members, expenses, advances, settlements.filter((s: any) => String(s._id) !== excludeId))).rows;
+  const bal = new Map(rows.map((r) => [r.memberId, r.balancePaise]));
+  return amount > Math.max(0, bal.get(from) ?? 0) || amount > Math.max(0, -(bal.get(to) ?? 0))
+    ? "This is more than what is currently owed. Balances may flip sign." : undefined;
+}
+
 finance.post("/groups/:gid/settlements", wrap(async (req, res) => {
   const b = settleBody.parse(req.body);
-  if (b.fromMemberId === b.toMemberId) throw new HttpError(400, "Payer and receiver must differ");
-  const n = await Member.countDocuments({ groupId: req.params.gid, _id: { $in: [b.fromMemberId, b.toMemberId] } });
-  if (n !== 2) throw new HttpError(400, "Both people must be members of this group");
-  const { ledger } = await loadLedger(req.params.gid);
-  const bal = new Map(computeBalances(ledger).rows.map((r) => [r.memberId, r.balancePaise]));
-  const warning = b.amountPaise > Math.max(0, bal.get(b.fromMemberId) ?? 0) || b.amountPaise > Math.max(0, -(bal.get(b.toMemberId) ?? 0))
-    ? "This is more than what is currently owed. Balances may flip sign." : undefined;
+  await checkParties(req.params.gid, b.fromMemberId, b.toMemberId, SETTLE_MSG);
+  const warning = await overSettlement(req.params.gid, b.fromMemberId, b.toMemberId, b.amountPaise);
   res.status(201).json({ settlement: await Settlement.create({ ...b, groupId: req.params.gid }), warning });
 }));
+
+// One settlement, with names, so any screen can open it for editing.
+finance.get("/settlements/:id", wrap(async (req, res) => {
+  const s: any = await Settlement.findById(req.params.id).lean();
+  if (!s) throw new HttpError(404, "Settlement not found");
+  const mems = await Member.find({ groupId: s.groupId }).lean() as any[];
+  const name = new Map(mems.map((m) => [String(m._id), m.name as string]));
+  res.json({ ...s, fromName: name.get(String(s.fromMemberId)) ?? "Former member", toName: name.get(String(s.toMemberId)) ?? "Former member" });
+}));
+
+// Edit in place: the SAME record (same _id) is updated, never deleted and recreated. Balances are derived, so they follow instantly.
+finance.patch("/settlements/:id", wrap(async (req, res) => {
+  const b = settleUpdate.parse(req.body);
+  const doc: any = await Settlement.findById(req.params.id);
+  if (!doc) throw new HttpError(404, "Settlement not found");
+  const from = b.fromMemberId ?? String(doc.fromMemberId), to = b.toMemberId ?? String(doc.toMemberId);
+  const amount = b.amountPaise ?? doc.amountPaise;
+  await checkParties(String(doc.groupId), from, to, SETTLE_MSG);
+  const warning = await overSettlement(String(doc.groupId), from, to, amount, String(doc._id));
+  const { idempotencyKey: _ignored, ...changes } = b;
+  doc.set(changes);
+  res.json({ settlement: await doc.save(), warning });
+}));
+
 finance.delete("/settlements/:id", wrap(async (req, res) => { await Settlement.findByIdAndDelete(req.params.id); res.json({ ok: true }); }));
 
 finance.get("/history", wrap(async (req, res) => res.json(await buildHistory(req.query as any))));

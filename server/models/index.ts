@@ -51,11 +51,18 @@ expenseSchema.pre("validate", function (next) {
 export const Expense = models.Expense ?? model("Expense", expenseSchema);
 
 const advanceSchema = new Schema({
-  groupId: ref("Group"), memberId: ref("Member"),
+  groupId: ref("Group"),
+  memberId: ref("Member"), // GIVEN BY (field name kept so existing records need no migration)
+  toMemberId: { type: Schema.Types.ObjectId, ref: "Member" }, // GIVEN TO. Missing on legacy records, which keep their old behaviour until a recipient is assigned.
   amountPaise: posPaise, date: { type: Date, default: Date.now }, note: String,
   idempotencyKey: { type: String, index: { unique: true, sparse: true } },
 }, { timestamps: true });
 advanceSchema.index({ groupId: 1, memberId: 1 });
+advanceSchema.index({ groupId: 1, toMemberId: 1 });
+advanceSchema.pre("validate", function (next) {
+  if (this.toMemberId && String(this.toMemberId) === String(this.memberId)) return next(new Error("Given by and given to must be different people."));
+  next();
+});
 export const Advance = models.Advance ?? model("Advance", advanceSchema);
 
 const settlementSchema = new Schema({

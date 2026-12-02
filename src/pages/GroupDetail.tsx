@@ -24,7 +24,7 @@ export default function GroupDetail() {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Expenses");
   const [editGroup, setEditGroup] = useState(false);
   const [memberDlg, setMemberDlg] = useState<{ member?: Member } | null>(null);
-  const [advFor, setAdvFor] = useState<Member | null>(null);
+  const [advDlg, setAdvDlg] = useState<{ memberId: string | null } | null>(null);
   const { data, error } = useQuery({ queryKey: ["group", id], queryFn: () => api<{ group: Group; members: Member[] }>(`/groups/${id}`) });
   const delGroup = useSave(() => api(`/groups/${id}`, { method: "DELETE" }), [], () => nav("/groups"));
   const delMember = useSave((m: string) => api(`/members/${m}`, { method: "DELETE" }));
@@ -50,7 +50,7 @@ export default function GroupDetail() {
         : <Button variant="soft" onClick={() => setActive.mutate(id)}><Star size={14} /> Set as active group</Button>}
       <div className="grid grid-cols-2 gap-3">
         <Card><p className="text-sm text-muted">Members</p><p className="text-2xl font-bold">{members.length}</p></Card>
-        <Card><p className="text-sm text-muted">Advances collected</p><p className="text-2xl font-bold">{formatINR(advTotal)}</p></Card>
+        <Card><p className="text-sm text-muted">Advances recorded</p><p className="text-2xl font-bold">{formatINR(advTotal)}</p></Card>
       </div>
       <div role="tablist" className="flex gap-1 overflow-x-auto rounded-full bg-card p-1">{TABS.map((t) => (
         <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("flex-1 shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-muted", tab === t && "bg-primary text-primary-fg")}>{t}</button>))}</div>
@@ -61,13 +61,13 @@ export default function GroupDetail() {
       {tab === "Settle" && <SettlementsView groupId={id} />}
       {tab === "Members" && <>
         <Card>
-          <div className="mb-2 flex items-center justify-between"><h2 className="font-semibold">Members</h2><Button onClick={() => setMemberDlg({})}><Plus size={16} /> Add member</Button></div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Members</h2><div className="flex gap-2"><Button variant="soft" onClick={() => setAdvDlg({ memberId: null })}><Wallet size={16} /> Advances</Button><Button onClick={() => setMemberDlg({})}><Plus size={16} /> Add member</Button></div></div>
           {!members.length && <p className="py-6 text-center text-sm text-muted">Add the people sharing costs in this group.</p>}
           <ul className="divide-y divide-line">{members.map((m) => (
             <li key={m._id} className="flex items-center gap-3 py-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-pill font-semibold text-pill-fg">{m.name[0]?.toUpperCase()}</span>
               <div className="min-w-0 flex-1"><p className="truncate font-medium">{m.name}</p><p className="truncate text-xs text-muted">{m.contact || m.notes || "No contact"}</p></div>
-              <button onClick={() => setAdvFor(m)} aria-label={`Advances for ${m.name}`} className="rounded-chip bg-receive-bg px-3 py-1.5 text-sm font-semibold text-receive"><Wallet size={14} className="mr-1 inline" />{formatINR(m.advanceTotalPaise)}</button>
+              <button onClick={() => setAdvDlg({ memberId: m._id })} aria-label={`Advances for ${m.name}`} title="Net advance given" className={`rounded-chip px-3 py-1.5 text-sm font-semibold ${m.advanceTotalPaise < 0 ? "bg-pay-bg text-pay" : "bg-receive-bg text-receive"}`}><Wallet size={14} className="mr-1 inline" />{formatINR(m.advanceTotalPaise)}</button>
               <button aria-label={`Edit ${m.name}`} onClick={() => setMemberDlg({ member: m })} className="grid h-9 w-9 place-items-center rounded-full text-muted"><Pencil size={16} /></button>
               <button aria-label={`Remove ${m.name}`} onClick={() => confirm(`Remove ${m.name}? Members with history are archived, not erased.`) && delMember.mutate(m._id)} className="grid h-9 w-9 place-items-center rounded-full text-pay"><Trash2 size={16} /></button>
             </li>))}</ul>
@@ -77,8 +77,8 @@ export default function GroupDetail() {
       </>}
 
       <GroupForm key={`g${editGroup}`} open={editGroup} onClose={() => setEditGroup(false)} group={group} />
-      <MemberForm key={`m${memberDlg?.member?._id ?? "new"}${!!memberDlg}`} open={!!memberDlg} onClose={() => setMemberDlg(null)} groupId={id} member={memberDlg?.member} />
-      <AdvanceModal member={advFor} onClose={() => setAdvFor(null)} />
+      <MemberForm key={`m${memberDlg?.member?._id ?? "new"}${!!memberDlg}`} open={!!memberDlg} onClose={() => setMemberDlg(null)} groupId={id} member={memberDlg?.member} others={members} />
+      {advDlg && <AdvanceModal key={advDlg.memberId ?? "all"} groupId={id} open memberId={advDlg.memberId} onClose={() => setAdvDlg(null)} />}
     </div>
   );
 }

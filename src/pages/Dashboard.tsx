@@ -7,10 +7,10 @@ import { fmtDate, useActiveGroup, useScope } from "@/lib/hooks";
 import { formatINR } from "@/lib/money";
 import { useWidgets } from "@/lib/widgets";
 import type { HistoryItem, Slice } from "@/lib/types";
-import { Card } from "@/components/ui/extra";
+import { Card, TxBadge } from "@/components/ui/extra";
 import { Bars, Donut } from "@/components/charts/charts";
 import Ring from "@/components/charts/Ring";
-import ExpenseEditSheet from "@/features/expenses/ExpenseEditSheet";
+import TransactionEditor, { type TxTarget } from "@/features/transactions/TransactionEditor";
 import { cn } from "@/lib/cn";
 
 type Sug = { groupId: string; groupName: string; fromName: string; toName: string; amountPaise: number };
@@ -33,7 +33,7 @@ export default function Dashboard() {
   const { groups, active, error: groupsError, refetch } = useActiveGroup();
   const [scope, setScope] = useScope();
   const { on } = useWidgets();
-  const [editId, setEditId] = useState<string | null>(null);
+  const [target, setTarget] = useState<TxTarget | null>(null);
   const all = scope === "all";
   const groupId = all ? "" : active?._id ?? "";
   const ready = !!groups?.length && (all || !!active);
@@ -123,19 +123,19 @@ export default function Dashboard() {
             <div className="mb-1 flex items-center justify-between"><h2 className="font-semibold">Recent transactions</h2><Link to="/history" className="text-sm font-semibold text-primary">View all</Link></div>
             {!d.recent.length && <p className="py-4 text-center text-sm text-muted">Nothing yet. Tap + to add an expense.</p>}
             <ul className="space-y-0.5">{d.recent.map((r) => {
-              const click = r.type === "expense";
+              const click = true; // every transaction type opens its own editor
               return <li key={r.type + r.id}>
                 <div role={click ? "button" : undefined} tabIndex={click ? 0 : undefined} aria-label={click ? `Edit ${r.title}` : undefined}
-                  onClick={click ? () => setEditId(r.id) : undefined}
-                  onKeyDown={click ? (k) => (k.key === "Enter" || k.key === " ") && (k.preventDefault(), setEditId(r.id)) : undefined}
+                  onClick={click ? () => setTarget({ type: r.type, id: r.id, groupId: r.groupId }) : undefined}
+                  onKeyDown={click ? (k) => (k.key === "Enter" || k.key === " ") && (k.preventDefault(), setTarget({ type: r.type, id: r.id, groupId: r.groupId })) : undefined}
                   className={cn("-mx-2 flex items-center gap-3 rounded-chip px-2 py-3", click && "cursor-pointer transition-colors hover:bg-page/60 focus-visible:bg-page/60")}>
-                  <div className="min-w-0 flex-1"><p className="truncate font-medium">{r.title}</p>
+                  <div className="min-w-0 flex-1"><p className="flex items-center gap-2"><TxBadge type={r.type} /><span className="truncate font-medium">{r.title}</span></p>
                     <p className="truncate text-xs text-muted">{r.detail || r.type}, {fmtDate(r.date)}{all && `, ${r.groupName}`}</p></div>
                   <p className={cn("font-bold", r.type === "expense" ? "text-pay" : "text-receive")}>{r.type === "expense" ? "-" : "+"}{formatINR(r.amountPaise)}</p>
                 </div></li>; })}</ul>
           </Card>)}
       </>}
-      <ExpenseEditSheet expenseId={editId} onClose={() => setEditId(null)} />
+      <TransactionEditor target={target} onClose={() => setTarget(null)} />
     </div>
   );
 }

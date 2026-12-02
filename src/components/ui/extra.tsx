@@ -26,3 +26,8 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: () => v
     </button>
   );
 }
+
+const TX_STYLE = { expense: "bg-pay-bg text-pay", settlement: "bg-pill text-pill-fg", advance: "bg-receive-bg text-receive" } as const;
+const TX_LABEL = { expense: "Spend", settlement: "Settlement", advance: "Advance" } as const;
+/** Small label so a Spend, a Settlement and an Advance can never be confused in a list. */
+export const TxBadge = ({ type }: { type: keyof typeof TX_LABEL }) => <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", TX_STYLE[type])}>{TX_LABEL[type]}</span>;

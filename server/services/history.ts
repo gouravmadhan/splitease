@@ -22,7 +22,7 @@ export async function buildHistory(f: F) {
   const items = [
     ...ex.map((e) => ({ id: String(e._id), type: "expense", groupId: String(e.groupId), date: e.date, title: e.title, amountPaise: e.amountPaise,
       detail: e.paidBy === "pool" ? "Paid from advance pool" : `Paid by ${n(e.paidByMemberId)}`, memberIds: [e.paidByMemberId, ...e.shares.map((s: any) => s.memberId)].filter(Boolean).map(String) })),
-    ...ad.map((a) => ({ id: String(a._id), type: "advance", groupId: String(a.groupId), date: a.date, title: `Advance from ${n(a.memberId)}`, amountPaise: a.amountPaise, detail: a.note ?? "", memberIds: [String(a.memberId)] })),
+    ...ad.map((a) => ({ id: String(a._id), type: "advance", groupId: String(a.groupId), date: a.date, title: a.toMemberId ? `${n(a.memberId)} → ${n(a.toMemberId)}` : `Advance from ${n(a.memberId)} (no recipient)`, amountPaise: a.amountPaise, detail: a.note ?? "", memberIds: [String(a.memberId), ...(a.toMemberId ? [String(a.toMemberId)] : [])] })),
     ...st.map((s) => ({ id: String(s._id), type: "settlement", groupId: String(s.groupId), date: s.date, title: `${n(s.fromMemberId)} paid ${n(s.toMemberId)}`, amountPaise: s.amountPaise, detail: s.note ?? "", memberIds: [String(s.fromMemberId), String(s.toMemberId)] })),
   ].filter((i) => !f.memberId || i.memberIds.includes(f.memberId))
    .map(({ memberIds, ...i }) => ({ ...i, groupName: gn.get(i.groupId) ?? "" }))

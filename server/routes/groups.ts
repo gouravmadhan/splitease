@@ -25,12 +25,19 @@ groups.post("/groups", wrap(async (req, res) => {
 groups.get("/groups/:id", wrap(async (req, res) => {
   const group = await Group.findById(req.params.id).lean();
   if (!group) throw new HttpError(404, "Group not found");
-  const [members, adv] = await Promise.all([
+  const [members, advances] = await Promise.all([
     Member.find({ groupId: req.params.id, isActive: true }).sort({ createdAt: 1 }).lean(),
-    Advance.aggregate([{ $match: { groupId: (group as any)._id } }, { $group: { _id: "$memberId", t: { $sum: "$amountPaise" } } }]),
-  ]);
-  const a = sumBy(adv);
-  res.json({ group, members: members.map((m: any) => ({ ...m, advanceTotalPaise: a.get(String(m._id)) ?? 0 })) });
+    Advance.find({ groupId: req.params.id }).lean(),
+  ]) as any[][];
+  const given = new Map<string, number>(), received = new Map<string, number>();
+  for (const a of advances) {
+    given.set(String(a.memberId), (given.get(String(a.memberId)) ?? 0) + a.amountPaise);
+    if (a.toMemberId) received.set(String(a.toMemberId), (received.get(String(a.toMemberId)) ?? 0) + a.amountPaise);
+  }
+  res.json({ group, members: members.map((m) => {
+    const g = given.get(String(m._id)) ?? 0, r = received.get(String(m._id)) ?? 0;
+    return { ...m, advanceGivenPaise: g, advanceReceivedPaise: r, advanceTotalPaise: g - r }; // total = NET advance given
+  }) });
 }));
 
 groups.patch("/groups/:id", wrap(async (req, res) => {

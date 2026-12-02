@@ -27,3 +27,10 @@ Groups, members and advances; expenses (equal split, edit/delete); balances and 
 
 ## Extending splits
 Expenses store `shares: [{memberId, sharePaise}]`. The API already accepts `splitType: "custom"` with explicit shares; percentage splits only need a converter to shares in `server/services/split.ts`.
+
+## Advances
+An advance is a direct transfer: **Given by -> Given to**. It moves the giver toward "gets" and the receiver toward "pays" by the same amount, inside the single balance engine (`server/services/balance.ts`), so Balances, Settlements, Simplify Debts, Member Expenses and the dashboard all agree.
+Older advances recorded before this change have no recipient. They are never reassigned automatically: they keep their old behaviour (counted in the advance pool) and are flagged "Recipient missing" until you open them and choose who received the money.
+
+## Editing transactions
+Spends, settlements and advances can all be edited in place from the Dashboard (Recent transactions), History and the group tabs. They all open through one component (`src/features/transactions/TransactionEditor.tsx`), which picks the right form by transaction type. An edit updates the original record (same id), so there is never a delete-and-recreate; balances are derived from the ledger, so every screen updates immediately.

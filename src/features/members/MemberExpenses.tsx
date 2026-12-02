@@ -45,10 +45,10 @@ export default function MemberExpenses({ groupId }: { groupId: string }) {
         {filters}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Mini label="Total paid" value={formatINR(m.paidPaise)} /><Mini label="Expense share" value={formatINR(m.sharePaise)} />
-          <Mini label="Advances" value={formatINR(m.advancePaise)} /><Mini label="Total contributed" value={formatINR(d.contributedPaise)} />
+          <Mini label="Advances given" value={formatINR(m.advanceGivenPaise)} /><Mini label="Advances received" value={formatINR(m.advanceReceivedPaise)} /><Mini label="Net advance given" value={formatINR(m.advancePaise)} /><Mini label="Total contributed" value={formatINR(d.contributedPaise)} />
           <Mini label="Settlements paid" value={formatINR(m.settledOutPaise)} /><Mini label="Settlements received" value={formatINR(m.settledInPaise)} />
         </div>
-        <p className="px-1 text-xs text-muted">Contributed = paid + advances. Net balance is the member's full overall balance and ignores these filters.</p>
+        <p className="px-1 text-xs text-muted">Contributed = paid + net advance given. Net balance is the member's full overall balance and ignores these filters.</p>
         <Card><h3 className="mb-3 font-semibold">Spending by category</h3>
           <Donut data={d.categories.filter((c) => c.sharePaise > 0).map((c) => ({ name: c.name, valuePaise: c.sharePaise }))} centre="Share" />
           <ul className="mt-3 divide-y divide-line text-sm">{d.categories.map((c) => (
@@ -63,7 +63,10 @@ export default function MemberExpenses({ groupId }: { groupId: string }) {
             </div></li>))}</ul></Card>
         <Card><h3 className="mb-1 font-semibold">Advances</h3>
           {!d.advances.length && <p className="py-3 text-center text-sm text-muted">No advances.</p>}
-          <ul className="divide-y divide-line">{d.advances.map((a) => <li key={a.id} className="flex items-center gap-3 py-2.5 text-sm"><span className="flex-1">{fmtDate(a.date)}{a.note ? `, ${a.note}` : ""}</span><span className="font-bold">{formatINR(a.amountPaise)}</span></li>)}</ul></Card>
+          <ul className="divide-y divide-line">{d.advances.map((a) => <li key={a.id} className="flex items-center gap-3 py-2.5 text-sm">
+            <span className="min-w-0 flex-1">{a.direction === "given" ? `Gave ${a.otherName}` : `Received from ${a.otherName}`}{a.legacy && <span className="ml-1.5 rounded-full bg-pay-bg px-2 py-0.5 text-xs font-semibold text-pay">Recipient missing</span>}
+              <span className="block truncate text-xs text-muted">{fmtDate(a.date)}{a.note ? `, ${a.note}` : ""}</span></span>
+            <span className={`font-bold ${a.direction === "given" ? "text-receive" : "text-pay"}`}>{a.direction === "given" ? "+" : "-"}{formatINR(a.amountPaise)}</span></li>)}</ul></Card>
         <Card><h3 className="mb-1 font-semibold">Settlements</h3>
           {!d.settlements.length && <p className="py-3 text-center text-sm text-muted">No settlements.</p>}
           <ul className="divide-y divide-line">{d.settlements.map((s) => <li key={s.id} className="flex items-center gap-3 py-2.5 text-sm">
@@ -80,17 +83,18 @@ export default function MemberExpenses({ groupId }: { groupId: string }) {
   return (
     <div className="space-y-3">
       {filters}
-      <AdvanceModal member={advFor ? { _id: advFor.memberId, groupId, name: advFor.name, advanceTotalPaise: advFor.advancePaise } : null} onClose={() => setAdvFor(null)} />
+      {advFor && <AdvanceModal key={advFor.memberId} groupId={groupId} open memberId={advFor.memberId} onClose={() => setAdvFor(null)} />}
       <Card className="overflow-x-auto p-0">
         <div className="py-3 sm:py-4"><table className="w-full min-w-[660px] border-separate border-spacing-0 text-sm">
-          <thead><tr className="text-left text-xs text-muted"><th className="sticky -left-px bg-card pb-2 pr-3 z-10 pl-[17px] sm:pl-[21px] shadow-[6px_0_8px_-6px_rgba(0,0,0,0.35)] font-medium">Member</th><th className="pb-2 text-right font-medium">Total paid</th><th className="pb-2 text-right font-medium">Expense share</th><th className="pb-2 text-right font-medium">Advance</th><th className="pb-2 text-right font-medium">Net balance</th><th className="pb-2 pl-3 pr-4 text-right font-medium sm:pr-5">Expenses</th></tr></thead>
+          <thead><tr className="text-left text-xs text-muted"><th className="sticky -left-px bg-card pb-2 pr-3 z-10 pl-[17px] sm:pl-[21px] shadow-[6px_0_8px_-6px_rgba(0,0,0,0.35)] font-medium">Member</th><th className="pb-2 text-right font-medium">Total paid</th><th className="pb-2 text-right font-medium">Expense share</th><th className="pb-2 text-right font-medium">Net advance</th><th className="pb-2 text-right font-medium">Net balance</th><th className="pb-2 pl-3 pr-4 text-right font-medium sm:pr-5">Expenses</th></tr></thead>
           <tbody className="[&_td]:border-t [&_td]:border-line">{rows.map((m) => (
             <tr key={m.memberId} onClick={() => setOpenId(m.memberId)} className="cursor-pointer transition-colors hover:bg-page/60">
               <td className="sticky -left-px bg-card py-3 pr-3 z-10 pl-[17px] sm:pl-[21px] shadow-[6px_0_8px_-6px_rgba(0,0,0,0.35)]"><button className="font-medium" onClick={(e) => { e.stopPropagation(); setOpenId(m.memberId); }}>{m.name}</button></td>
               <td className="py-3 text-right font-semibold text-receive">{formatINR(m.paidPaise)}</td>
               <td className="py-3 text-right">{formatINR(m.sharePaise)}</td>
-              <td className="py-3 text-right"><button aria-label={`Advance history for ${m.name}`} onClick={(e) => { e.stopPropagation(); setAdvFor(m); }}
-                className="rounded-chip px-2 py-1 font-semibold underline decoration-dotted underline-offset-4 hover:bg-page">{formatINR(m.advancePaise)}</button></td>
+              <td className="py-3 text-right"><button aria-label={`Advances for ${m.name}`} onClick={(e) => { e.stopPropagation(); setAdvFor(m); }} className="rounded-chip px-2 py-1 text-right hover:bg-page">
+                <span className="font-semibold underline decoration-dotted underline-offset-4">{formatINR(m.advancePaise)}</span>
+                {(m.advanceGivenPaise > 0 || m.advanceReceivedPaise > 0) && <span className="block text-[11px] font-normal text-muted">Given {formatINR(m.advanceGivenPaise)}, got {formatINR(m.advanceReceivedPaise)}</span>}</button></td>
               <td className="py-3 text-right"><BalanceBadge paise={m.netPaise} className="text-xs" /></td>
               <td className="py-3 pl-3 pr-4 text-right text-muted sm:pr-5">{m.expenseCount}</td>
             </tr>))}
