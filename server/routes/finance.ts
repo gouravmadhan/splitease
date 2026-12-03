@@ -1,15 +1,18 @@
 import { Router } from "express";
 import { z } from "zod";
-import { Group, Member, Expense, Settlement } from "../models/index.js";
+import { q } from "../db.js";
+import { doc, docs, setClause } from "../rows.js";
 import { computeBalances, suggestSettlements } from "../services/balance.js";
 import { simplifyDebts } from "../services/simplify.js";
 import { checkParties, SETTLE_MSG } from "../services/parties.js";
 import { buildLedger } from "../services/ledgerBuild.js";
 import { loadLedger } from "../services/ledger.js";
 import { buildHistory, dayRange } from "../services/history.js";
-import { wrap, HttpError } from "./util.js";
+import { wrap, HttpError, validateId } from "./util.js";
 
 export const finance = Router();
+finance.param("id", validateId);
+finance.param("gid", validateId);
 
 finance.get("/groups/:gid/balances", wrap(async (req, res) => {
   const { ledger, settlements, advances } = await loadLedger(req.params.gid);
@@ -54,39 +57,45 @@ finance.post("/groups/:gid/settlements", wrap(async (req, res) => {
   const b = settleBody.parse(req.body);
   await checkParties(req.params.gid, b.fromMemberId, b.toMemberId, SETTLE_MSG);
   const warning = await overSettlement(req.params.gid, b.fromMemberId, b.toMemberId, b.amountPaise);
-  res.status(201).json({ settlement: await Settlement.create({ ...b, groupId: req.params.gid }), warning });
+  const r = await q("insert into settlements (group_id, from_member_id, to_member_id, amount_paise, date, note, idempotency_key) values ($1, $2, $3, $4, coalesce($5, now()), $6, $7) returning *",
+    [req.params.gid, b.fromMemberId, b.toMemberId, b.amountPaise, b.date ?? null, b.note ?? null, b.idempotencyKey ?? null]);
+  res.status(201).json({ settlement: doc(r.rows[0]), warning });
 }));
 
 // One settlement, with names, so any screen can open it for editing.
 finance.get("/settlements/:id", wrap(async (req, res) => {
-  const s: any = await Settlement.findById(req.params.id).lean();
+  const s = (await q("select * from settlements where id = $1", [req.params.id])).rows[0];
   if (!s) throw new HttpError(404, "Settlement not found");
-  const mems = await Member.find({ groupId: s.groupId }).lean() as any[];
-  const name = new Map(mems.map((m) => [String(m._id), m.name as string]));
-  res.json({ ...s, fromName: name.get(String(s.fromMemberId)) ?? "Former member", toName: name.get(String(s.toMemberId)) ?? "Former member" });
+  const mems = await q("select id, name from members where group_id = $1", [s.group_id]);
+  const name = new Map(mems.rows.map((m) => [m.id, m.name as string]));
+  res.json({ ...doc(s), fromName: name.get(s.from_member_id) ?? "Former member", toName: name.get(s.to_member_id) ?? "Former member" });
 }));
 
-// Edit in place: the SAME record (same _id) is updated, never deleted and recreated. Balances are derived, so they follow instantly.
+// Edit in place: the SAME row (same id) is updated, never deleted and recreated. Balances are derived, so they follow instantly.
 finance.patch("/settlements/:id", wrap(async (req, res) => {
   const b = settleUpdate.parse(req.body);
-  const doc: any = await Settlement.findById(req.params.id);
-  if (!doc) throw new HttpError(404, "Settlement not found");
-  const from = b.fromMemberId ?? String(doc.fromMemberId), to = b.toMemberId ?? String(doc.toMemberId);
-  const amount = b.amountPaise ?? doc.amountPaise;
-  await checkParties(String(doc.groupId), from, to, SETTLE_MSG);
-  const warning = await overSettlement(String(doc.groupId), from, to, amount, String(doc._id));
-  const { idempotencyKey: _ignored, ...changes } = b;
-  doc.set(changes);
-  res.json({ settlement: await doc.save(), warning });
+  const cur = (await q("select * from settlements where id = $1", [req.params.id])).rows[0];
+  if (!cur) throw new HttpError(404, "Settlement not found");
+  const from = b.fromMemberId ?? cur.from_member_id, to = b.toMemberId ?? cur.to_member_id;
+  const amount = b.amountPaise ?? cur.amount_paise;
+  await checkParties(cur.group_id, from, to, SETTLE_MSG);
+  const warning = await overSettlement(cur.group_id, from, to, amount, cur.id);
+  const { parts, params } = setClause(b, { fromMemberId: "from_member_id", toMemberId: "to_member_id", amountPaise: "amount_paise", date: "date", note: "note" });
+  const r = parts.length
+    ? await q(`update settlements set ${parts.join(", ")}, updated_at = now() where id = $${params.length + 1} returning *`, [...params, req.params.id])
+    : { rows: [cur] };
+  res.json({ settlement: doc(r.rows[0]), warning });
 }));
 
-finance.delete("/settlements/:id", wrap(async (req, res) => { await Settlement.findByIdAndDelete(req.params.id); res.json({ ok: true }); }));
+finance.delete("/settlements/:id", wrap(async (req, res) => { await q("delete from settlements where id = $1", [req.params.id]); res.json({ ok: true }); }));
 
 finance.get("/history", wrap(async (req, res) => res.json(await buildHistory(req.query as any))));
 
 finance.get("/dashboard", wrap(async (req, res) => {
   const gid = (req.query.groupId as string) || undefined; // omit for "All groups"
-  const groups = await Group.find(gid ? { _id: gid, archived: false } : { archived: false }).lean() as any[];
+  const groups = docs((gid
+    ? await q("select * from groups where id = $1 and archived = false", [gid])
+    : await q("select * from groups where archived = false")).rows) as any[];
   let totalExpensesPaise = 0, paidPaise = 0, owePaise = 0, owedPaise = 0, memberCount = 0, hasMe = false;
   const suggestions: any[] = [];
   for (const g of groups) {
@@ -107,11 +116,23 @@ finance.get("/dashboard", wrap(async (req, res) => {
 
 finance.get("/analytics", wrap(async (req, res) => {
   const { groupId, from, to, category } = req.query as Record<string, string | undefined>;
-  const q: Record<string, unknown> = {};
-  if (groupId) q.groupId = groupId;
-  if (category) q.category = category;
-  const range = dayRange(from, to); if (range) q.date = range;
-  const [exps, mems, grps] = await Promise.all([Expense.find(q).lean(), Member.find(groupId ? { groupId } : {}).lean(), Group.find().lean()]) as any[][];
+  const cond: string[] = ["1 = 1"], p: unknown[] = [];
+  const addCond = (sql: string, v: unknown) => { p.push(v); cond.push(sql.replace("?", `$${p.length}`)); };
+  if (groupId) addCond("e.group_id = ?", groupId);
+  if (category) addCond("e.category = ?", category);
+  const range = dayRange(from, to);
+  if (range?.$gte) addCond("e.date >= ?", range.$gte);
+  if (range?.$lte) addCond("e.date <= ?", range.$lte);
+  const [er, sr, mr, gr] = await Promise.all([
+    q(`select e.* from expenses e where ${cond.join(" and ")}`, p),
+    q(`select es.expense_id, es.member_id, es.share_paise from expense_shares es join expenses e on e.id = es.expense_id where ${cond.join(" and ")}`, p),
+    groupId ? q("select * from members where group_id = $1", [groupId]) : q("select * from members"),
+    q("select * from groups"),
+  ]);
+  const sharesBy = new Map<string, { memberId: string; sharePaise: number }[]>();
+  for (const r of sr.rows) { const l = sharesBy.get(r.expense_id) ?? []; l.push({ memberId: r.member_id, sharePaise: r.share_paise }); sharesBy.set(r.expense_id, l); }
+  const exps = er.rows.map((r) => ({ ...doc(r), shares: sharesBy.get(r.id) ?? [] })) as any[];
+  const mems = docs(mr.rows) as any[], grps = docs(gr.rows) as any[];
   const gn = new Map(grps.map((g) => [String(g._id), g.name]));
   const mn = new Map(mems.map((m) => [String(m._id), groupId ? m.name : `${m.name} (${gn.get(String(m.groupId))})`]));
   const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);

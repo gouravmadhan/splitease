@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import type { Request, RequestHandler, Response } from "express";
-import { Setting } from "../models/index.js";
+import { q } from "../db.js";
 
 /**
  * Optional passcode protection.
@@ -44,9 +44,10 @@ export async function getAuthConfig(): Promise<AuthConfig> {
   const env = (process.env.APP_PASSCODE ?? "").trim();
   if (env) return { mode: "env", secret: sha(`splitease:${env}`).toString("hex"), verify: (p) => safeEq(p, env) }; // changing the env var invalidates old sessions
   if (cache && Date.now() - cache.at < 5000) return cache.cfg;
-  const doc = await Setting.findOne({ key: "auth" }).lean() as any;
-  const cfg: AuthConfig = doc?.passcodeHash && doc?.sessionSecret
-    ? { mode: "settings", secret: doc.sessionSecret, verify: (p) => verifyHash(p, doc.passcodeHash) }
+  const r = await q("select passcode_hash, session_secret from settings where key = $1", ["auth"]);
+  const doc = r.rows[0] as { passcode_hash?: string; session_secret?: string } | undefined;
+  const cfg: AuthConfig = doc?.passcode_hash && doc?.session_secret
+    ? { mode: "settings", secret: doc.session_secret, verify: (p) => verifyHash(p, doc.passcode_hash!) }
     : { mode: null };
   cache = { cfg, at: Date.now() };
   return cfg;

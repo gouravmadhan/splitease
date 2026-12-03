@@ -1,36 +1,36 @@
-# SplitEase
+# SplitEase (PostgreSQL edition)
 
-Personal expense splitting: React + TypeScript + Tailwind, Express on Vercel, MongoDB Atlas.
+Personal expense splitting: React + TypeScript + Tailwind, Express on Vercel, **PostgreSQL**.
+This is a separate copy of the MongoDB version. The frontend, the balance engine, Simplify Debts and every calculation are identical;
+only the data layer (`server/db.ts`, `server/schema.ts`, SQL in the routes) differs.
 
 ## Run locally
 1. `npm install`
-2. `cp .env.example .env` and set `MONGODB_URI` (Atlas: allow your IP under Network Access).
-3. `npm run dev` (web on :5173, API on :4000). The dashboard shows "API ok, database connected".
+2. `cp .env.example .env` and set `DATABASE_URL` (or `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`).
+3. `npm run migrate` (optional: tables are also created automatically on first request; safe to run repeatedly)
+4. `npm run seed` for a sample group, then `npm run dev` (web on :5173, API on :4000).
+
+## Aiven notes
+- Use the **Service URI** from the Aiven console, with the real password filled in. TLS is handled for you (the `sslmode` part of the URI is ignored on purpose, because node-postgres would otherwise reject Aiven's own CA).
+- For full certificate verification, copy Aiven's **CA certificate** into `DATABASE_CA_CERT`.
+- Aiven plans cap total connections. The app keeps at most 3 per serverless instance; if you ever hit the cap, use Aiven's connection pooling URI instead (same format, pooled port).
+- Make sure the service allows connections from Vercel (Aiven "Allowed IP addresses": `0.0.0.0/0`, or Vercel's static IPs if you have them).
 
 ## Deploy to Vercel
-1. Push to GitHub, then Import Project in Vercel (framework: Vite).
-2. Add env var `MONGODB_URI`. `APP_PASSCODE` is OPTIONAL: leave it unset for no password, or turn protection on later in Settings > Passcode protection.
-3. In Atlas Network Access, allow `0.0.0.0/0` (Vercel IPs are dynamic).
-4. Deploy. `/api/*` is served by `api/index.ts`, everything else by the SPA.
+1. Push to GitHub, Import Project in Vercel (framework: Vite).
+2. Add env vars: `DATABASE_URL` (and optionally `DATABASE_CA_CERT`, `APP_PASSCODE`).
+3. Deploy. `/api/*` is served by `api/index.ts`, everything else by the SPA.
+
+## Data model
+`groups`, `members`, `expenses` + `expense_shares` (one row per participant), `advances`, `settlements`, `settings`. Money is `bigint` paise.
+Foreign keys and CHECK constraints enforce in the database that amounts are positive, a settlement/advance never has the same person on both sides,
+and a member-paid expense always has a payer. Members who have history are archived, never deleted.
+
+## Tests
+- `npm test` runs everything against an in-memory PostgreSQL engine (no setup).
+- `TEST_DATABASE_URL=postgres://user:pass@localhost:5432/testdb npm test` runs the same tests against a real PostgreSQL server (the schema in that database is wiped between tests, so use an empty one).
 
 ## Rules
-- Money is integer paise. Balances are computed from the ledger, never stored.
-- Balance = Share − Advances − Paid by them − Settlements paid + Settlements received. `+` pays, `−` receives.
-- All financial logic lives in `server/services` (added in Phase 4; tests in `tests/`).
-
-## Features
-Groups, members and advances; expenses (equal split, edit/delete); balances and min-transaction settlement suggestions; partial settlements; history with filters; dashboard and reports (Recharts); light/dark theme.
-
-## Sample data and tests
-- `npm run seed` creates "Goa Trip (sample)" with advances, expenses and a settlement.
-- `npm test` runs the balance, split and settlement unit tests.
-
-## Extending splits
-Expenses store `shares: [{memberId, sharePaise}]`. The API already accepts `splitType: "custom"` with explicit shares; percentage splits only need a converter to shares in `server/services/split.ts`.
-
-## Advances
-An advance is a direct transfer: **Given by -> Given to**. It moves the giver toward "gets" and the receiver toward "pays" by the same amount, inside the single balance engine (`server/services/balance.ts`), so Balances, Settlements, Simplify Debts, Member Expenses and the dashboard all agree.
-Older advances recorded before this change have no recipient. They are never reassigned automatically: they keep their old behaviour (counted in the advance pool) and are flagged "Recipient missing" until you open them and choose who received the money.
-
-## Editing transactions
-Spends, settlements and advances can all be edited in place from the Dashboard (Recent transactions), History and the group tabs. They all open through one component (`src/features/transactions/TransactionEditor.tsx`), which picks the right form by transaction type. An edit updates the original record (same id), so there is never a delete-and-recreate; balances are derived from the ledger, so every screen updates immediately.
+- Balance = Share − net advance given − paid by them − settlements paid + settlements received. `+` pays, `−` receives.
+- Advances are direct transfers (Given by -> Given to); older ones without a recipient are flagged until you assign one.
+- All financial logic lives in `server/services` (pure functions, unit tested) and is the same code as the MongoDB version.

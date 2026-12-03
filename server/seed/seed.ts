@@ -1,18 +1,21 @@
 import "dotenv/config";
-import mongoose from "mongoose";
-import { connectDB } from "../db.js";
-import { Group, Member, Expense, Advance, Settlement } from "../models/index.js";
+import { connectDB, getPool, q, tx } from "../db.js";
 import { equalSplit } from "../services/split.js";
 
 await connectDB();
-if (await Group.exists({ name: "Goa Trip (sample)" })) { console.log("Sample data already exists."); process.exit(0); }
-const g: any = await Group.create({ name: "Goa Trip (sample)", emoji: "🏖️", description: "Sample data" });
-const [gourav, rahul, aman]: any[] = await Member.create(["Gourav", "Rahul", "Aman"].map((name) => ({ groupId: g._id, name })));
-await Group.findByIdAndUpdate(g._id, { meMemberId: gourav._id });
-await Advance.create([{ groupId: g._id, memberId: rahul._id, toMemberId: gourav._id, amountPaise: 200000, note: "Advance to Gourav" }, { groupId: g._id, memberId: aman._id, toMemberId: gourav._id, amountPaise: 100000, note: "Advance to Gourav" }]);
-const all = [gourav, rahul, aman].map((m) => String(m._id));
-const ex = (title: string, amountPaise: number, category: string, paidBy: "pool" | "member", payer: any, day: number) => ({
-  groupId: g._id, title, amountPaise, category, paidBy, paidByMemberId: payer?._id, date: new Date(Date.now() - day * 864e5), shares: equalSplit(amountPaise, all) });
-await Expense.create([ex("Hotel", 300000, "Stay", "member", gourav, 6), ex("Dinner at Baga", 90000, "Food", "member", rahul, 4), ex("Scooter fuel", 150000, "Fuel", "member", gourav, 2)]);
-await Settlement.create({ groupId: g._id, fromMemberId: aman._id, toMemberId: gourav._id, amountPaise: 30000, note: "Sample payment" });
-console.log("Seeded Goa Trip (sample)."); await mongoose.disconnect();
+if ((await q("select 1 from groups where name = $1", ["Goa Trip (sample)"])).rows[0]) { console.log("Sample data already exists."); process.exit(0); }
+await tx(async (c) => {
+  const g = (await c.query("insert into groups (name, emoji, description) values ('Goa Trip (sample)', '🏖️', 'Sample data') returning id")).rows[0].id;
+  const m: Record<string, string> = {};
+  for (const n of ["Gourav", "Rahul", "Aman"]) m[n] = (await c.query("insert into members (group_id, name) values ($1, $2) returning id", [g, n])).rows[0].id;
+  await c.query("update groups set me_member_id = $1 where id = $2", [m.Gourav, g]);
+  await c.query("insert into advances (group_id, member_id, to_member_id, amount_paise, note) values ($1,$2,$3,200000,'Advance to Gourav'), ($1,$4,$3,100000,'Advance to Gourav')", [g, m.Rahul, m.Gourav, m.Aman]);
+  const all = Object.values(m);
+  const add = async (title: string, amount: number, category: string, payer: string, daysAgo: number) => {
+    const id = (await c.query("insert into expenses (group_id, title, amount_paise, category, date, paid_by, paid_by_member_id) values ($1,$2,$3,$4, now() - ($5 || ' days')::interval, 'member', $6) returning id", [g, title, amount, category, String(daysAgo), payer])).rows[0].id;
+    for (const s of equalSplit(amount, all)) await c.query("insert into expense_shares (expense_id, member_id, share_paise) values ($1,$2,$3)", [id, s.memberId, s.sharePaise]);
+  };
+  await add("Hotel", 300000, "Stay", m.Gourav, 6); await add("Dinner at Baga", 90000, "Food", m.Rahul, 4); await add("Scooter fuel", 150000, "Fuel", m.Gourav, 2);
+  await c.query("insert into settlements (group_id, from_member_id, to_member_id, amount_paise, note) values ($1,$2,$3,30000,'Sample payment')", [g, m.Aman, m.Gourav]);
+});
+console.log("Seeded Goa Trip (sample)."); await getPool().end();

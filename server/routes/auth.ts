@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { Setting } from "../models/index.js";
+import { q } from "../db.js";
 import { clearSession, getAuthConfig, hashPasscode, invalidateAuthCache, readCookie, COOKIE, setSession, validToken } from "../services/auth.js";
 import { wrap, HttpError } from "./util.js";
 import crypto from "node:crypto";
@@ -33,7 +33,9 @@ auth.put("/auth/passcode", wrap(async (req, res) => {
   if (cfg.mode === "env") throw new HttpError(409, "The passcode is managed by the APP_PASSCODE environment variable on the server.", "ENV_MANAGED");
   if (cfg.mode === "settings" && !cfg.verify!(b.current ?? "")) throw new HttpError(403, "Current passcode is incorrect.", "BAD_PASSCODE");
   const secret = crypto.randomBytes(32).toString("hex");
-  await Setting.findOneAndUpdate({ key: "auth" }, { key: "auth", passcodeHash: hashPasscode(b.passcode), sessionSecret: secret }, { upsert: true });
+  // update-then-insert keeps this portable and race-safe enough for a single-user setting
+  const u = await q("update settings set passcode_hash = $1, session_secret = $2, updated_at = now() where key = $3", [hashPasscode(b.passcode), secret, "auth"]);
+  if (!u.rowCount) await q("insert into settings (key, passcode_hash, session_secret) values ($1, $2, $3)", ["auth", hashPasscode(b.passcode), secret]);
   invalidateAuthCache();
   setSession(req, res, secret); // this device stays logged in
   res.json({ ok: true });
@@ -45,7 +47,7 @@ auth.delete("/auth/passcode", wrap(async (req, res) => {
   if (cfg.mode === "settings") {
     const current = z.object({ current: z.string().max(200).optional() }).parse(req.body ?? {}).current ?? "";
     if (!cfg.verify!(current)) throw new HttpError(403, "Current passcode is incorrect.", "BAD_PASSCODE");
-    await Setting.deleteOne({ key: "auth" });
+    await q("delete from settings where key = $1", ["auth"]);
     invalidateAuthCache();
   }
   clearSession(req, res);
