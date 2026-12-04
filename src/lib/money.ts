@@ -15,3 +15,16 @@ export function describeBalance(paise: number) {
   if (paise < 0) return { label: `Gets ${formatINR(-paise)}`, tone: "receive" as const };
   return { label: "Settled", tone: "settled" as const };
 }
+
+const AMOUNT_RE = /^\d{0,9}(\.\d{0,2})?$/;
+/**
+ * The only place that decides what an amount may look like. Typing (native keyboard), pasting and the on-screen keypad all go
+ * through it, so they can never disagree: digits and ONE decimal point, at most 2 decimals. Anything else returns the previous value.
+ * Some phone keyboards type "," as the decimal mark ("12,5" -> "12.5"); thousands separators ("1,000") and a ₹ sign are stripped.
+ */
+export function acceptAmount(raw: string, prev: string): string {
+  let v = raw.replace(/[₹\s]/g, "");
+  if (v.includes(",") && !v.includes(".")) { const m = v.match(/^(\d*),(\d{1,2})$/); v = m ? `${m[1]}.${m[2]}` : v.replace(/,/g, ""); }
+  else v = v.replace(/,/g, "");
+  return AMOUNT_RE.test(v) ? v : prev;
+}

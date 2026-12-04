@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Delete, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { today, useActiveGroup, useSave } from "@/lib/hooks";
-import { formatINR, rupeesToPaise } from "@/lib/money";
+import { acceptAmount, formatINR, rupeesToPaise } from "@/lib/money";
+import { AmountInput, NumPad } from "@/components/ui/amount";
 import { CATEGORIES, type Expense, type Group, type Member } from "@/lib/types";
 import { Button, inputCls } from "@/components/ui/ui";
 import { DateField, SelectField } from "@/components/ui/fields";
@@ -13,7 +14,6 @@ import { cn } from "@/lib/cn";
 import { detectCategory } from "@/lib/categorize";
 
 type Props = { expenseId?: string; groupId?: string; onDone: (groupId: string) => void; onCancel?: () => void };
-const AMOUNT_RE = /^\d{0,9}(\.\d{0,2})?$/;
 
 /** Add or edit an expense. In edit mode the group is taken from the expense itself. */
 export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, onCancel }: Props) {
@@ -46,10 +46,8 @@ export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, 
     setF({ amount: String(ex.amountPaise / 100), title: ex.title, category: ex.category, date: ex.date.slice(0, 10), paidBy: ex.paidBy === "pool" ? "pool" : ex.paidByMemberId!, note: ex.description ?? "" });
   }, [ex]);
 
-  const press = (k: string) => setF((p) => {
-    const a = k === "⌫" ? p.amount.slice(0, -1) : p.amount + k;
-    return AMOUNT_RE.test(a) ? { ...p, amount: a } : p;
-  });
+  // keypad and native keyboard both end up in acceptAmount, so they update the same value and can be mixed freely
+  const press = (k: string) => setF((p) => ({ ...p, amount: acceptAmount(k === "⌫" ? p.amount.slice(0, -1) : p.amount + k, p.amount) }));
   const save = useSave(() => {
     const body = { title: f.title, amountPaise: rupeesToPaise(f.amount || "0"), category: f.category, date: f.date, paidBy: f.paidBy === "pool" ? "pool" : "member",
       paidByMemberId: f.paidBy === "pool" ? undefined : f.paidBy, participantIds: parts, description: f.note || undefined, idempotencyKey: key };
@@ -65,9 +63,7 @@ export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, 
     <div className="space-y-3">
       {!eid && groups && <GroupSelect groups={groups} value={groupId} onChange={setGid} />}
       <p className="text-center text-xs font-medium text-muted">Amount in ₹</p>
-      <input inputMode="none" aria-label="Amount" placeholder="0" value={f.amount}
-        onChange={(e) => AMOUNT_RE.test(e.target.value) && setF({ ...f, amount: e.target.value })}
-        className="w-full bg-transparent text-center text-5xl font-bold text-pay outline-none placeholder:text-pay/40" />
+      <AmountInput value={f.amount} onChange={(v) => setF((p) => ({ ...p, amount: v }))} />
       <input className={inputCls} placeholder="What was it for? (title)" value={f.title} onChange={(e) => onTitle(e.target.value)} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <SelectField required label="Category" placeholder="Select category" value={f.category} onChange={(v) => { setCatTouched(true); setAutoCat(false); setF({ ...f, category: v }); }}>
@@ -85,10 +81,7 @@ export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, 
             className={cn("rounded-full px-4 py-2 text-sm font-medium", parts.includes(m._id) ? "bg-primary text-primary-fg" : "bg-page/60 text-muted")}>{m.name}</button>))}</div>
       </div>
       <input className={inputCls} placeholder="Description (optional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
-      <div className="grid grid-cols-3 gap-2">
-        {["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"].map((k) => (
-          <button type="button" key={k} aria-label={k === "⌫" ? "Backspace" : k} onClick={() => press(k)} className="grid h-14 place-items-center rounded-chip bg-page/60 text-xl font-semibold active:scale-95">{k === "⌫" ? <Delete size={20} /> : k}</button>))}
-      </div>
+      <NumPad onKey={press} />
       {save.error && <p className="text-sm text-pay">{(save.error as Error).message}</p>}
       <Button className="w-full py-4 text-base" disabled={save.isPending || !groupId} onClick={() => save.mutate(undefined)}>{eid ? "Save changes" : "Add expense"}</Button>
       {eid && <div className="grid grid-cols-2 gap-2">
