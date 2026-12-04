@@ -28,13 +28,16 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}
-        className="max-h-[92vh] w-full overflow-y-auto rounded-t-card bg-card p-5 md:max-w-md md:rounded-card"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 20px)" }}>
-        <div className="mb-4 flex items-center justify-between">
+        className="max-h-[92vh] w-full overflow-y-auto rounded-t-card bg-card md:max-w-md md:rounded-card">
+        {/* The scrolling panel has NO padding of its own. A sticky element sticks inside its scroll container's padding,
+            which would leave a strip above the header where the scrolled content shows through. Padding lives on the header and the body instead. */}
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-card px-5 pb-3 pt-5">
           <h2 className="text-lg font-bold">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full bg-page/60"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full bg-page/60"><X size={18} /></button>
         </div>
-        {children}
+        <div className="p-5" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 20px)" }}>
+          {children}
+        </div>
       </div>
     </div>
   );

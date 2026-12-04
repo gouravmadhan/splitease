@@ -20,6 +20,7 @@
   --pay: 14 80% 70%;       --pay-bg: 12 30% 19%;
 }
 html, body, #root { height: 100%; }
+html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 4.5rem); } /* tabbing to a field never hides it under a sticky header */
 body {
   @apply bg-page font-sans text-ink antialiased;
   padding-top: env(safe-area-inset-top, 0px);
