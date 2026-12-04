@@ -3,7 +3,9 @@
 @tailwind utilities;
 
 /* Design tokens (HSL channels). Light = sage page + white cards. Dark = charcoal-green. */
+/* color-scheme makes the browser draw its own UI (scrollbars, dropdown lists, pickers) in the matching theme */
 :root {
+  color-scheme: light;
   --page: 100 12% 85%;     --card: 0 0% 100%;      --ink: 120 10% 10%;
   --muted: 110 6% 42%;     --line: 100 10% 90%;
   --primary: 85 45% 22%;   --primary-fg: 0 0% 100%;
@@ -12,6 +14,7 @@
   --pay: 12 70% 40%;       --pay-bg: 14 70% 93%;
 }
 .dark {
+  color-scheme: dark;
   --page: 140 12% 8%;      --card: 140 10% 12%;    --ink: 100 15% 92%;
   --muted: 110 8% 62%;     --line: 140 8% 19%;
   --primary: 82 50% 62%;   --primary-fg: 140 20% 8%;
@@ -28,3 +31,11 @@ body {
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 :focus-visible { @apply outline-2 outline-offset-2 outline-primary; }
+
+/* Scrollbars: slim, rounded, in the theme's muted colour. Standard properties (Firefox, Chrome 121+, Safari 18.2+)... */
+* { scrollbar-width: thin; scrollbar-color: hsl(var(--muted) / 0.45) transparent; }
+/* ...and the WebKit version for older Chrome, Edge and Safari. */
+*::-webkit-scrollbar { width: 12px; height: 12px; }
+*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-thumb { background-color: hsl(var(--muted) / 0.4); border: 3px solid transparent; border-radius: 999px; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background-color: hsl(var(--muted) / 0.65); }
