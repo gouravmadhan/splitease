@@ -1,22 +1,25 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
+import { Layers, Shapes, Sparkles, Wallet } from "lucide-react";
 import { api } from "@/lib/api";
 import { today, useActiveGroup, useSave } from "@/lib/hooks";
 import { acceptAmount, formatINR, rupeesToPaise } from "@/lib/money";
 import { AmountInput, NumPad } from "@/components/ui/amount";
 import { CATEGORIES, type Expense, type Group, type Member } from "@/lib/types";
 import { Button, inputCls } from "@/components/ui/ui";
-import { DateField, SelectField } from "@/components/ui/fields";
-import { GroupSelect } from "@/components/ui/extra";
+import { ChipDate, ChipSelect } from "@/components/ui/chips";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { detectCategory } from "@/lib/categorize";
 
-type Props = { expenseId?: string; groupId?: string; onDone: (groupId: string) => void; onCancel?: () => void };
+type Props = {
+  expenseId?: string; groupId?: string; onDone: (groupId: string) => void; onCancel?: () => void;
+  tone?: "page" | "sheet";   // page: sits on the page background (Add Expense screen). sheet: inside a dialog (quick edit)
+  lockGroup?: boolean;       // opened from inside a group: show the group as a label instead of a picker
+};
 
 /** Add or edit an expense. In edit mode the group is taken from the expense itself. */
-export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, onCancel }: Props) {
+export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, onCancel, tone = "page", lockGroup }: Props) {
   const { groups, active } = useActiveGroup();
   const { data: ex } = useQuery({ queryKey: ["expense", eid], enabled: !!eid, queryFn: () => api<Expense>(`/expenses/${eid}`) });
   const [gid, setGid] = useState(initial ?? "");
@@ -59,34 +62,54 @@ export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, 
   const est = parts.length && f.amount ? formatINR(Math.round(rupeesToPaise(f.amount) / parts.length)) : "";
   const toggle = (id: string) => setParts((p) => p.includes(id) ? p.filter((x) => x !== id) : [...p, id]);
 
+  const surface = tone === "sheet" ? "bg-page/50" : "bg-card";
+  const field = cn(inputCls, surface, "py-2"); // later classes win over inputCls' own background / padding
+
   return (
-    <div className="space-y-3">
-      {!eid && groups && <GroupSelect groups={groups} value={groupId} onChange={setGid} />}
-      <p className="text-center text-xs font-medium text-muted">Amount in ₹</p>
-      <AmountInput value={f.amount} onChange={(v) => setF((p) => ({ ...p, amount: v }))} />
-      <input className={inputCls} placeholder="What was it for? (title)" value={f.title} onChange={(e) => onTitle(e.target.value)} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <SelectField required label="Category" placeholder="Select category" value={f.category} onChange={(v) => { setCatTouched(true); setAutoCat(false); setF({ ...f, category: v }); }}>
-          {CATEGORIES.map((c) => <option key={c}>{c}</option>)}</SelectField>
-        <DateField label="Expense date" placeholder="Select expense date" value={f.date} onChange={(v) => setF({ ...f, date: v })} />
+    <div className="flex flex-col gap-2">
+      {!eid && (lockGroup
+        ? <p className="mx-auto max-w-full truncate rounded-full bg-pill px-3 py-0.5 text-xs font-semibold text-pill-fg">{gd?.group.emoji ?? "👥"} {gd?.group.name ?? ""}</p>
+        : groups && <ChipSelect tone={tone} icon={<Layers size={12} />} label="Group" placeholder="Select group" value={groupId} onChange={setGid}
+            options={groups.map((g) => ({ value: g._id, label: `${g.emoji ?? ""} ${g.name}`.trim() }))} />)}
+
+      <div className="text-center">
+        <AmountInput value={f.amount} onChange={(v) => setF((p) => ({ ...p, amount: v }))} />
+        <p className="-mt-1 text-xs text-muted">Amount in ₹</p>
       </div>
-      {autoCat && <p className="-mt-1 flex items-center gap-1 px-1 text-xs text-muted"><Sparkles size={12} /> Category auto-detected from the title. Change it if needed.</p>}
-      <SelectField required label="Paid by" placeholder="Select payer" value={f.paidBy} onChange={(v) => setF({ ...f, paidBy: v })}>
-        {members.map((m) => <option key={m._id} value={m._id}>{m.name}</option>)}<option value="pool">Advance pool</option></SelectField>
+
+      <div className="grid grid-cols-3 gap-2">
+        <ChipSelect tone={tone} icon={<Shapes size={12} />} label="Category" placeholder="Select" value={f.category}
+          accent={autoCat ? <Sparkles size={11} aria-label="Auto-detected from the title" /> : undefined}
+          options={CATEGORIES.map((c) => ({ value: c, label: c }))} onChange={(v) => { setCatTouched(true); setAutoCat(false); setF({ ...f, category: v }); }} />
+        <ChipDate tone={tone} label="Date" placeholder="Select" value={f.date} today={today()} onChange={(v) => setF({ ...f, date: v })} />
+        <ChipSelect tone={tone} icon={<Wallet size={12} />} label="Paid by" placeholder="Select" value={f.paidBy}
+          options={[...members.map((m) => ({ value: m._id, label: m.name })), { value: "pool", label: "Advance pool" }]} onChange={(v) => setF({ ...f, paidBy: v })} />
+      </div>
+
+      <input className={field} placeholder="What was it for? (title)" aria-label="Title" value={f.title} onChange={(e) => onTitle(e.target.value)} />
+
       <div>
-        <div className="mb-2 flex items-center justify-between text-sm"><span className="font-medium text-muted">Shared by {parts.length} {est && `(≈ ${est} each)`}</span>
-          <button type="button" className="font-semibold text-primary" onClick={() => setParts(parts.length === members.length ? [] : members.map((m) => m._id))}>{parts.length === members.length ? "Clear" : "Select all"}</button></div>
-        <div className="flex flex-wrap gap-2">{members.map((m) => (
+        <div className="mb-1 flex items-center justify-between text-xs">
+          <span className="font-medium text-muted">Shared by {parts.length}{est && ` · ≈ ${est} each`}</span>
+          <button type="button" className="text-sm font-semibold text-primary" onClick={() => setParts(parts.length === members.length ? [] : members.map((m) => m._id))}>{parts.length === members.length ? "Clear" : "Select all"}</button>
+        </div>
+        <div className="flex flex-wrap gap-1.5">{members.map((m) => (
           <button type="button" key={m._id} aria-pressed={parts.includes(m._id)} onClick={() => toggle(m._id)}
-            className={cn("rounded-full px-4 py-2 text-sm font-medium", parts.includes(m._id) ? "bg-primary text-primary-fg" : "bg-page/60 text-muted")}>{m.name}</button>))}</div>
+            className={cn("rounded-full px-3 py-1.5 text-sm font-medium", parts.includes(m._id) ? "bg-primary text-primary-fg" : cn(surface, "text-muted"))}>{m.name}</button>))}</div>
       </div>
-      <input className={inputCls} placeholder="Description (optional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
-      <NumPad onKey={press} />
+
+      <input className={field} placeholder="Description (optional)" aria-label="Description" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+
+      <NumPad onKey={press} tone={tone} />
+
       {save.error && <p className="text-sm text-pay">{(save.error as Error).message}</p>}
-      <Button className="w-full py-4 text-base" disabled={save.isPending || !groupId} onClick={() => save.mutate(undefined)}>{eid ? "Save changes" : "Add expense"}</Button>
-      {eid && <div className="grid grid-cols-2 gap-2">
-        <Button variant="soft" onClick={onCancel}>Cancel</Button>
-        <Button variant="danger" disabled={del.isPending} onClick={() => confirm("Delete this expense? Balances will update.") && del.mutate(undefined)}>Delete</Button></div>}
+      {/* Actions stay pinned to the bottom of the screen (above the phone's system bar) however far the form is scrolled */}
+      <div className={cn("sticky bottom-0 z-20 flex gap-2 pt-2", tone === "sheet" ? "-mx-5 bg-card px-5" : "-mx-4 bg-page px-4 md:mx-0 md:px-0")}
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 8px)" }}>
+        {eid && <Button variant="danger" className="h-12 px-4" disabled={del.isPending} onClick={() => confirm("Delete this expense? Balances will update.") && del.mutate(undefined)}>Delete</Button>}
+        {eid && <Button variant="soft" className="h-12 px-4" onClick={onCancel}>Cancel</Button>}
+        <Button className="h-12 flex-1 text-base" disabled={save.isPending || !groupId} onClick={() => save.mutate(undefined)}>{eid ? "Save changes" : "Add expense"}</Button>
+      </div>
     </div>
   );
 }

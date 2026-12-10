@@ -18,3 +18,6 @@ export function closeTarget(sp: URLSearchParams): string {
   const g = sp.get("g");
   return sp.get("from") === "group" && g ? groupExpensesUrl(g) : "/";
 }
+
+/** Screens that take over the phone screen (adding or editing an expense). The mobile bottom navigation is hidden only on these. */
+export const isFocusRoute = (pathname: string) => pathname === "/expenses/new" || /^\/expenses\/[^/]+\/edit$/.test(pathname);

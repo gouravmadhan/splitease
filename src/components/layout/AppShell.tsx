@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { isFocusRoute } from "@/lib/nav";
 import { Home, Users, Receipt, Scale, History, BarChart3, Settings, Plus, Moon, Sun, Wallet } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useTheme } from "@/lib/theme";
@@ -17,6 +18,7 @@ const mobileNav = [nav[0], nav[1], nav[4]];
 
 export default function AppShell() {
   const { dark, toggle } = useTheme();
+  const focus = isFocusRoute(useLocation().pathname); // adding/editing an expense: use the full phone screen
   return (
     <div className="flex min-h-full">
       <Toaster />
@@ -45,10 +47,11 @@ export default function AppShell() {
         </div>
       </aside>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-4 md:px-8 md:pb-10 md:pt-8">
+      <main className={cn("mx-auto w-full max-w-5xl flex-1 px-4 md:px-8 md:pb-10 md:pt-8", focus ? "pb-2 pt-1" : "pb-28 pt-4")}>
         <Outlet />
       </main>
 
+      {!focus && (<>
       {/* Mobile floating pill bar + round add button */}
       <nav className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-center gap-3 px-4 md:hidden"
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 16px)" }}>
@@ -66,6 +69,7 @@ export default function AppShell() {
           <Plus size={26} />
         </NavLink>
       </nav>
+      </>)}
     </div>
   );
 }
