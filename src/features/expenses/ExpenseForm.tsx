@@ -61,46 +61,51 @@ export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, 
 
   if (eid && !ex) return <p className="py-10 text-center text-muted">Loading expense...</p>;
   const est = parts.length && f.amount ? formatINR(Math.round(rupeesToPaise(f.amount) / parts.length)) : "";
+  const w = !!fill; // full page (not the edit dialog): gets the two-column laptop layout
   const toggle = (id: string) => setParts((p) => p.includes(id) ? p.filter((x) => x !== id) : [...p, id]);
 
   return (
-    <div className="flex flex-1 flex-col justify-between gap-2.5">
+    // Page on a laptop (lg+): 4-column grid. Left half = group, amount, title, paid by, participants, description.
+    // Right half = only the keypad, full height. Bottom row = Add expense + Cancel. Below lg the classes after "lg:" do nothing, so the phone layout is untouched.
+    <div className={cn("flex flex-1 flex-col justify-between gap-2.5", w && "lg:grid lg:grid-cols-4 lg:content-start lg:items-start lg:gap-x-8 lg:gap-y-4")}>
       {!eid && (lockGroup
-        ? <p className="mx-auto max-w-full truncate rounded-full bg-pill px-3 py-0.5 text-xs font-semibold text-pill-fg">{gd?.group.emoji ?? "👥"} {gd?.group.name ?? ""}</p>
-        : groups && <ChipSelect icon={<Layers size={12} />} label="Group" placeholder="Select group" value={groupId} onChange={setGid}
-            options={groups.map((g) => ({ value: g._id, label: `${g.emoji ?? ""} ${g.name}`.trim() }))} />)}
+        ? <p className={cn("mx-auto max-w-full truncate rounded-full bg-pill px-3 py-0.5 text-xs font-semibold text-pill-fg", w && "lg:col-span-2 lg:col-start-1 lg:row-start-1 lg:mx-0 lg:justify-self-start")}>{gd?.group.emoji ?? "👥"} {gd?.group.name ?? ""}</p>
+        : groups && <div className={cn(w && "lg:col-span-2 lg:col-start-1 lg:row-start-1")}><ChipSelect icon={<Layers size={12} />} label="Group" placeholder="Select group" value={groupId} onChange={setGid}
+            options={groups.map((g) => ({ value: g._id, label: `${g.emoji ?? ""} ${g.name}`.trim() }))} /></div>)}
 
-      <div className="text-center">
+      <div className={cn("text-center", w && "lg:col-span-2 lg:col-start-1 lg:row-start-2")}>
         <p className="text-xs font-medium text-muted">Amount in ₹</p>
         <AmountInput value={f.amount} onChange={(v) => setF((p) => ({ ...p, amount: v }))} />
       </div>
 
-      <input className={cn(inputCls, "py-2.5")} placeholder="What was it for? (title)" aria-label="Title" value={f.title} onChange={(e) => onTitle(e.target.value)} />
+      <input className={cn(inputCls, "py-2.5", w && "lg:col-span-2 lg:col-start-1 lg:row-start-3")} placeholder="What was it for? (title)" aria-label="Title" value={f.title} onChange={(e) => onTitle(e.target.value)} />
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className={cn("grid grid-cols-3 gap-2", w && "lg:col-span-2 lg:col-start-1 lg:row-start-4 lg:grid-cols-2 lg:gap-3")}>
+        <div className={undefined}>
         <ChipSelect icon={<Shapes size={12} />} label="Category" placeholder="Select" value={f.category}
           accent={autoCat ? <Sparkles size={11} aria-label="Auto-detected from the title" /> : undefined}
-          options={CATEGORIES.map((c) => ({ value: c, label: c }))} onChange={(v) => { setCatTouched(true); setAutoCat(false); setF({ ...f, category: v }); }} />
-        <ChipDate label="Date" placeholder="Select" value={f.date} today={today()} onChange={(v) => setF({ ...f, date: v })} />
-        <ChipSelect icon={<Wallet size={12} />} label="Paid by" placeholder="Select" value={f.paidBy}
-          options={[...members.map((m) => ({ value: m._id, label: m.name })), { value: "pool", label: "Advance pool" }]} onChange={(v) => setF({ ...f, paidBy: v })} />
+          options={CATEGORIES.map((c) => ({ value: c, label: c }))} onChange={(v) => { setCatTouched(true); setAutoCat(false); setF({ ...f, category: v }); }} /></div>
+        <div className={undefined}>        <ChipDate label="Date" placeholder="Select" value={f.date} today={today()} onChange={(v) => setF({ ...f, date: v })} /></div>
+        <div className={cn(w && "lg:col-span-2")}>        <ChipSelect icon={<Wallet size={12} />} label="Paid by" placeholder="Select" value={f.paidBy}
+          options={[...members.map((m) => ({ value: m._id, label: m.name })), { value: "pool", label: "Advance pool" }]} onChange={(v) => setF({ ...f, paidBy: v })} /></div>
       </div>
 
-      <div>
+      <div className={cn(w && "lg:col-span-2 lg:col-start-1 lg:row-start-5")}>
         <div className="mb-1.5 flex items-center justify-between"><span className="text-sm font-medium text-muted">Shared by {parts.length}{est && ` (≈ ${est} each)`}</span>
           <button type="button" className="text-sm font-semibold text-primary" onClick={() => setParts(parts.length === members.length ? [] : members.map((m) => m._id))}>{parts.length === members.length ? "Clear" : "Select all"}</button></div>
         <ParticipantChips members={members} selected={parts} onToggle={toggle} />
       </div>
 
-      <input className={cn(inputCls, "py-2.5")} placeholder="Description (optional)" aria-label="Description" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+      <input className={cn(inputCls, "py-2.5", w && "lg:col-span-2 lg:col-start-1 lg:row-start-6")} placeholder="Description (optional)" aria-label="Description" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
 
-      <NumPad onKey={press} fill={fill} />
+      <div className={cn("flex flex-1 flex-col", w && "lg:col-span-2 lg:col-start-3 lg:row-span-6 lg:row-start-1 lg:h-full lg:min-h-[22rem] [&>div]:lg:max-h-none")}><NumPad onKey={press} fill={fill} /></div>
 
-      {save.error && <p className="text-sm text-pay">{(save.error as Error).message}</p>}
+      {save.error && <p className={cn("text-sm text-pay", w && "lg:col-span-4 lg:row-start-7")}>{(save.error as Error).message}</p>}
       {/* Actions stay pinned to the bottom of the screen (above the phone's system bar) however far the form is scrolled */}
-      <div className="sticky bottom-0 z-20 -mx-5 flex flex-col gap-2 bg-card px-5 pt-2" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}>
-        <Button className="h-12 w-full text-base" disabled={save.isPending || !groupId} onClick={() => save.mutate(undefined)}>{eid ? "Save changes" : "Add expense"}</Button>
-        {eid && <div className="grid grid-cols-2 gap-2">
+      <div className={cn("sticky bottom-0 z-20 -mx-5 flex flex-col gap-2 bg-card px-5 pt-2", w && "lg:col-span-4 lg:row-start-8 lg:mx-0 lg:flex-row lg:justify-end lg:gap-3 lg:border-t lg:border-page lg:px-0 lg:pt-4")} style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}>
+        <Button className={cn("h-12 w-full text-base", w && "lg:order-2 lg:w-56")} disabled={save.isPending || !groupId} onClick={() => save.mutate(undefined)}>{eid ? "Save changes" : "Add expense"}</Button>
+        {!eid && w && onCancel && <Button variant="soft" className="hidden h-12 w-40 text-base lg:order-1 lg:inline-flex" onClick={onCancel}>Cancel</Button>}
+        {eid && <div className={cn("grid grid-cols-2 gap-2", w && "lg:order-1 lg:flex")}>
           <Button variant="soft" className="h-10" onClick={onCancel}>Cancel</Button>
           <Button variant="danger" className="h-10" disabled={del.isPending} onClick={() => confirm("Delete this expense? Balances will update.") && del.mutate(undefined)}>Delete</Button></div>}
       </div>

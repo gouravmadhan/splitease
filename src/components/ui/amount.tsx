@@ -1,3 +1,4 @@
+import type { PointerEvent as RPointerEvent } from "react";
 import { Delete } from "lucide-react";
 import { acceptAmount } from "@/lib/money";
 import { cn } from "@/lib/cn";
@@ -17,7 +18,18 @@ export function AmountInput({ value, onChange }: { value: string; onChange: (v: 
 export const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"] as const;
 
 /**
- * The on-screen keypad. Pressing a key never steals focus, so an open native keyboard stays open and a closed one stays closed.
+ * Tapping the keypad counts as tapping outside the fields. On Android the Back button hides the native keyboard
+ * but leaves the field focused, so any later tap re-opened it. Blurring the field here fixes that; preventDefault
+ * on mousedown stops the key button itself from taking focus. Tapping a field again still opens the native keyboard.
+ */
+function releaseField(e: RPointerEvent) {
+  const a = document.activeElement;
+  if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) a.blur();
+  if (e.pointerType !== "mouse") e.preventDefault();
+}
+
+/**
+ * The on-screen keypad. Pressing a key never takes focus and closes the native keyboard if one belongs to a focused field.
  *  - fill:  takes ALL the height left on the screen (4 equal rows that stretch), with a minimum and a comfortable cap (about 75px keys). Height beyond the cap is spread evenly between the form sections.
  *  - fixed: big 56px keys, for the dialog where the height is not fixed.
  */
@@ -25,7 +37,7 @@ export function NumPad({ onKey, fill }: { onKey: (k: string) => void; fill?: boo
   return (
     <div className={cn("grid grid-cols-3 gap-2", fill && "min-h-[11.5rem] max-h-[20rem] flex-1 grid-rows-4")}>
       {KEYS.map((k) => (
-        <button type="button" key={k} aria-label={k === "⌫" ? "Backspace" : k} onMouseDown={(e) => e.preventDefault()} onClick={() => onKey(k)}
+        <button type="button" key={k} aria-label={k === "⌫" ? "Backspace" : k} onPointerDown={releaseField} onMouseDown={(e) => e.preventDefault()} onClick={() => onKey(k)}
           className={cn("grid place-items-center rounded-chip bg-page/60 text-xl font-semibold active:scale-95", fill ? "h-full" : "h-14")}>{k === "⌫" ? <Delete size={20} /> : k}</button>))}
     </div>
   );
