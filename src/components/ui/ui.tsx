@@ -18,7 +18,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 /** Bottom sheet on mobile, centred dialog on desktop. */
-export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
   useEffect(() => {
     if (!open) return;
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -30,14 +30,14 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}
-        className="max-h-[92vh] w-full overflow-y-auto overscroll-contain rounded-t-card bg-card md:max-w-md md:rounded-card">
+        className={cn("max-h-[92dvh] w-full overflow-y-auto md:max-h-[calc(100dvh-2rem)] overscroll-contain rounded-t-card bg-card md:max-w-md md:rounded-card", wide && "lg:max-w-[min(1200px,94vw)]")}>
         {/* The scrolling panel has NO padding of its own. A sticky element sticks inside its scroll container's padding,
             which would leave a strip above the header where the scrolled content shows through. Padding lives on the header and the body instead. */}
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-card px-5 pb-3 pt-5">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-card px-5 pb-3 pt-4">
           <h2 className="text-xl font-bold">{title}</h2>
           <button onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full bg-page/60"><X size={18} /></button>
         </div>
-        <div className="p-5" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 20px)" }}>
+        <div className="px-5 pt-4" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}>
           {children}
         </div>
       </div>

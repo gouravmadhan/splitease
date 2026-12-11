@@ -164,6 +164,36 @@ describe("the + buttons remember where they were pressed", () => {
   });
 });
 
+describe("the Edit dialog's width on a laptop", () => {
+  const WIDE = "lg:max-w-[min(1200px,94vw)]";
+  it("stretches to 1200px, or 94% of the window when that is narrower", () => {
+    const wide = renderToStaticMarkup(<Modal open wide onClose={() => {}} title="Edit expense"><p>x</p></Modal>);
+    expect(wide).toContain(WIDE);
+    expect(wide).not.toContain("lg:max-w-5xl");
+  });
+  it("leaves ordinary dialogs at the phone width", () => {
+    const plain = renderToStaticMarkup(<Modal open onClose={() => {}} title="Add member"><p>x</p></Modal>);
+    expect(plain).not.toContain(WIDE); expect(plain).toContain("md:max-w-md");
+  });
+});
+
+describe("the keypad's position in the Edit dialog", () => {
+  const col = () => {
+    const f = src("features/expenses/ExpenseForm.tsx");
+    const line = f.split("\n").find((l) => l.includes("<NumPad"));
+    expect(line, "the keypad column").toBeDefined();
+    return line!;
+  };
+  it("is centred in the tall right column on a laptop instead of piling up at the top", () => {
+    const c = col();
+    expect(c).toContain("lg:h-full");          // the column is as tall as the whole left side
+    expect(c).toContain("lg:justify-center");  // so the keys sit in the middle of it
+  });
+  it("leaves the phone layout alone: no centring below lg", () => {
+    expect(col()).not.toMatch(/(^|[\s"])justify-center/);
+  });
+});
+
 describe("dialogs don't scroll the page behind them", () => {
   it("the dialog panel contains its own scrolling and the page is locked while it is open", () => {
     const html = renderToStaticMarkup(<Modal open onClose={() => {}} title="Edit expense"><p>x</p></Modal>);

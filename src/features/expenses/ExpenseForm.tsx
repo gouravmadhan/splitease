@@ -15,12 +15,13 @@ import { detectCategory } from "@/lib/categorize";
 
 type Props = {
   expenseId?: string; groupId?: string; onDone: (groupId: string) => void; onCancel?: () => void;
+  wide?: boolean;            // dialog on a laptop: use the same two-column layout as the New expense page
   fill?: boolean;            // page: the keypad takes the leftover screen height. dialog: big fixed keys
   lockGroup?: boolean;       // opened from inside a group: show the group as a label instead of a picker
 };
 
 /** Add or edit an expense. In edit mode the group is taken from the expense itself. */
-export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, onCancel, fill, lockGroup }: Props) {
+export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, onCancel, fill, wide, lockGroup }: Props) {
   const { groups, active } = useActiveGroup();
   const { data: ex } = useQuery({ queryKey: ["expense", eid], enabled: !!eid, queryFn: () => api<Expense>(`/expenses/${eid}`) });
   const [gid, setGid] = useState(initial ?? "");
@@ -61,7 +62,7 @@ export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, 
 
   if (eid && !ex) return <p className="py-10 text-center text-muted">Loading expense...</p>;
   const est = parts.length && f.amount ? formatINR(Math.round(rupeesToPaise(f.amount) / parts.length)) : "";
-  const w = !!fill; // full page (not the edit dialog): gets the two-column laptop layout
+  const w = !!fill || !!wide; // full page (not the edit dialog): gets the two-column laptop layout
   const toggle = (id: string) => setParts((p) => p.includes(id) ? p.filter((x) => x !== id) : [...p, id]);
 
   return (
@@ -98,11 +99,12 @@ export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, 
 
       <input className={cn(inputCls, "py-2.5", w && "lg:col-span-2 lg:col-start-1 lg:row-start-6")} placeholder="Description (optional)" aria-label="Description" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
 
-      <div className={cn("flex flex-1 flex-col", w && "lg:col-span-2 lg:col-start-3 lg:row-span-6 lg:row-start-1 lg:h-full lg:min-h-[22rem] [&>div]:lg:max-h-none")}><NumPad onKey={press} fill={fill} /></div>
+      {/* The keypad column is as tall as the whole left column, so the keys are centred in it instead of piling up at the top. */}
+      <div className={cn("flex flex-1 flex-col", w && "lg:col-span-2 lg:col-start-3 lg:row-span-6 lg:row-start-1 lg:h-full lg:min-h-[22rem] lg:justify-center [&>div]:lg:max-h-none")}><NumPad onKey={press} fill={fill} /></div>
 
       {save.error && <p className={cn("text-sm text-pay", w && "lg:col-span-4 lg:row-start-7")}>{(save.error as Error).message}</p>}
       {/* Actions stay pinned to the bottom of the screen (above the phone's system bar) however far the form is scrolled */}
-      <div className={cn("sticky bottom-0 z-20 -mx-5 flex flex-col gap-2 bg-card px-5 pt-2", w && "lg:col-span-4 lg:row-start-8 lg:mx-0 lg:flex-row lg:justify-end lg:gap-3 lg:border-t lg:border-page lg:px-0 lg:pt-4")} style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}>
+      <div className={cn("sticky bottom-0 z-20 -mx-5 flex flex-col gap-2 bg-card px-5 pt-2", w && "lg:col-span-4 lg:row-start-8 lg:mx-0 lg:flex-row lg:justify-end lg:gap-3 lg:border-t lg:border-page lg:px-0 lg:pt-4")} style={{ paddingBottom: fill ? "calc(env(safe-area-inset-bottom, 0px) + 12px)" : "0px" }}>
         <Button className={cn("h-12 w-full text-base", w && "lg:order-2 lg:w-56")} disabled={save.isPending || !groupId} onClick={() => save.mutate(undefined)}>{eid ? "Save changes" : "Add expense"}</Button>
         {!eid && w && onCancel && <Button variant="soft" className="hidden h-12 w-40 text-base lg:order-1 lg:inline-flex" onClick={onCancel}>Cancel</Button>}
         {eid && <div className={cn("grid grid-cols-2 gap-2", w && "lg:order-1 lg:flex")}>

@@ -50,10 +50,10 @@ describe("dialogs / quick-edit sheet: header stays while the form scrolls", () =
   });
   it("the header carries its own padding and no negative margins (nothing pulls it outside the panel)", () => {
     const hdr = m.match(/<div class="sticky[^"]*"/)![0];
-    expect(hdr).toContain("px-5"); expect(hdr).toContain("pt-5");
+    expect(hdr).toContain("px-5"); expect(hdr).toContain("pt-4");
     expect(hdr).not.toMatch(/-m[trblxy]?-\d/);
   });
   it("the form content is in a padded body below the header (still gets the bottom safe-area space)", () => {
-    expect(m).toContain('class="p-5"'); expect(m).toContain("env(safe-area-inset-bottom, 0px)"); expect(m).toContain("<p>body</p>");
+    expect(m).toContain('class="px-5 pt-4"'); expect(m).toContain("env(safe-area-inset-bottom, 0px)"); expect(m).toContain("<p>body</p>");
   });
 });
