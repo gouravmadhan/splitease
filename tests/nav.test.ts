@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addExpenseUrl, closeTarget, groupExpensesUrl, tabFromParam } from "../src/lib/nav";
+import { addExpenseUrl, closeTarget, groupExpensesUrl, returnTarget, tabFromParam } from "../src/lib/nav";
 
 const sp = (q: string) => new URLSearchParams(q);
 
@@ -42,5 +42,28 @@ describe("group tab from the URL", () => {
   });
   it("saving lands on the Expenses tab of the expense's own group", () => {
     expect(tabFromParam(new URLSearchParams(groupExpensesUrl("g1").split("?")[1]).get("tab"))).toBe("Expenses");
+  });
+});
+
+describe("Add Expense: where saving or closing returns to", () => {
+  const sp = (q: string) => new URLSearchParams(q);
+  it("from a group: that group's Expenses section (state is ignored)", () => {
+    expect(returnTarget(sp("g=abc&from=group"), { from: "/history" })).toBe("/groups/abc?tab=expenses");
+  });
+  it("from the + button: back to the screen it was pressed on", () => {
+    expect(returnTarget(sp(""), { from: "/" })).toBe("/");
+    expect(returnTarget(sp(""), { from: "/history" })).toBe("/history");
+    expect(returnTarget(sp(""), { from: "/groups/abc?tab=balances" })).toBe("/groups/abc?tab=balances");
+    expect(returnTarget(sp(""), { from: "/balances?g=abc" })).toBe("/balances?g=abc");
+  });
+  it("no origin (direct link, reload) -> dashboard", () => {
+    expect(returnTarget(sp(""))).toBe("/"); expect(returnTarget(sp(""), null)).toBe("/"); expect(returnTarget(sp(""), {})).toBe("/");
+  });
+  it("never returns to another expense form, an external address or junk", () => {
+    for (const bad of ["/expenses/new", "/expenses/abc/edit", "//evil.com", "https://evil.com", "javascript:alert(1)", 42, "", undefined])
+      expect(returnTarget(sp(""), { from: bad })).toBe("/");
+  });
+  it("a group link without 'from=group' does not pretend to be a group origin", () => {
+    expect(returnTarget(sp("g=abc"), { from: "/history" })).toBe("/history");
   });
 });

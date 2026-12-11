@@ -10,9 +10,9 @@ export function BalanceBadge({ paise, className }: { paise: number; className?: 
     d.tone === "pay" && "bg-pay-bg text-pay", d.tone === "receive" && "bg-receive-bg text-receive", d.tone === "settled" && "bg-page text-muted", className)}>{d.label}</span>;
 }
 export const Card = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cn("rounded-card bg-card p-5", className)}>{children}</div>;
-export function GroupSelect({ groups, value, onChange, all, label = "Group" }: { groups: Group[]; value: string; onChange: (v: string) => void; all?: boolean; label?: string }) {
+export function GroupSelect({ groups, value, onChange, all, label = "Group", compact }: { groups: Group[]; value: string; onChange: (v: string) => void; all?: boolean; label?: string; compact?: boolean }) {
   return (
-    <SelectField label={label} placeholder={all ? "All groups" : "Select group"} required={!all} value={value} onChange={onChange}>
+    <SelectField compact={compact} label={label} placeholder={all ? "All groups" : "Select group"} required={!all} value={value} onChange={onChange}>
       {groups.map((g) => <option key={g._id} value={g._id}>{g.emoji} {g.name}</option>)}
     </SelectField>
   );

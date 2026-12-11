@@ -5,7 +5,7 @@ import ExpenseForm from "./ExpenseForm";
 export default function ExpenseEditSheet({ expenseId, onClose }: { expenseId: string | null; onClose: () => void }) {
   return (
     <Modal open={!!expenseId} onClose={onClose} title="Edit expense">
-      {expenseId && <ExpenseForm key={expenseId} expenseId={expenseId} onDone={onClose} onCancel={onClose} tone="sheet" />}
+      {expenseId && <ExpenseForm key={expenseId} expenseId={expenseId} onDone={onClose} onCancel={onClose} />}
     </Modal>
   );
 }
