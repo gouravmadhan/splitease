@@ -19,12 +19,13 @@ type A = { byCategory: Slice[]; paidByMember: Slice[] };
 const pill = (on: boolean) => cn("flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors", on ? "bg-primary text-primary-fg" : "bg-card text-muted hover:text-ink");
 const TONE = { pay: "bg-pay-bg text-pay", receive: "bg-receive-bg text-receive", neutral: "bg-pill text-pill-fg" };
 
-function StatPill({ label, value, tone, icon: Icon }: { label: string; value: string; tone: keyof typeof TONE; icon: typeof ArrowUp }) {
+function StatPill({ label, value, tone, icon: Icon, showArrow = false }: { label: string; value: string; tone: keyof typeof TONE; icon: typeof ArrowUp; showArrow?: boolean }) {
   return (
     <div className="flex items-center gap-3 rounded-card bg-card px-3 py-3 sm:px-4">
       <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", TONE[tone])}><Icon size={18} /></span>
       <div className="min-w-0"><p className="truncate text-xs text-muted">{label}</p>
         <p className={cn("truncate text-base font-bold sm:text-lg", tone === "pay" && "text-pay", tone === "receive" && "text-receive")}>{value}</p></div>
+      {showArrow && <ChevronRight size={18} className="ml-auto shrink-0 text-muted" />}
     </div>
   );
 }
@@ -64,7 +65,11 @@ export default function Dashboard() {
 
   const right = (
     <div className="flex flex-col gap-3 [&>*]:flex-1">
-      {stats.map((s) => <StatPill key={s.k} label={s.label} value={s.value} tone={s.tone} icon={s.icon} />)}
+      {stats.map((s) => s.k === "count" && !all && active
+        ? <Link key={s.k} to={`/groups/${encodeURIComponent(active._id)}?tab=members`} aria-label={`Open ${active.name} members`} className="block rounded-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <StatPill label={s.label} value={s.value} tone={s.tone} icon={s.icon} showArrow />
+          </Link>
+        : <StatPill key={s.k} label={s.label} value={s.value} tone={s.tone} icon={s.icon} />)}
       {showInsights && <Link to="/reports" className="flex items-center gap-3 rounded-card bg-card px-3 py-3 font-semibold sm:px-4">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-pill text-pill-fg"><TrendingUp size={18} /></span>
         <span className="flex-1">Insights</span><ChevronRight size={18} className="text-muted" /></Link>}

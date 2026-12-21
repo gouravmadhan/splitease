@@ -158,9 +158,10 @@ describe("the + buttons remember where they were pressed", () => {
     expect(shell.match(/to="\/expenses\/new" state=\{origin\}/g)).toHaveLength(2);
     expect(shell).toContain("loc.pathname + loc.search");
   });
-  it("the Add Expense page uses that origin for both the X and the save", () => {
+  it("the Add Expense page preserves its close origin without changing the save destination", () => {
     const page = src("pages/AddExpense.tsx");
-    expect(page).toContain("returnTarget(sp, state)"); expect(page).toContain("closeTo={back}"); expect(page).toContain("nav(eid ? groupExpensesUrl(g) : back");
+    expect(page).toContain("returnTarget(sp, state)"); expect(page).toContain("closeTarget(sp, state)"); expect(page).toContain("closeTo={closeTo}");
+    expect(page).toContain("nav(eid ? groupExpensesUrl(g) : back");
   });
 });
 

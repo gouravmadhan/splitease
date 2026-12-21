@@ -4,19 +4,23 @@ export type GroupTab = (typeof GROUP_TABS)[keyof typeof GROUP_TABS];
 /** ?tab=expenses -> "Expenses". Unknown or missing means the default tab. */
 export const tabFromParam = (p: string | null): GroupTab => (p && (GROUP_TABS as Record<string, GroupTab>)[p]) || "Expenses";
 
-/** Link used by a group's own "Add expense" button. It records WHERE the form was opened from. */
-export const addExpenseUrl = (groupId: string) => `/expenses/new?g=${encodeURIComponent(groupId)}&from=group`;
+export const tabToParam = (tab: GroupTab) => Object.entries(GROUP_TABS).find(([, label]) => label === tab)?.[0] ?? "expenses";
+
+/** A group's selected tab. */
+export const groupTabUrl = (groupId: string, tab: GroupTab) => `/groups/${encodeURIComponent(groupId)}?tab=${tabToParam(tab)}`;
 
 /** The group's Expenses section. */
-export const groupExpensesUrl = (groupId: string) => `/groups/${encodeURIComponent(groupId)}?tab=expenses`;
+export const groupExpensesUrl = (groupId: string) => groupTabUrl(groupId, "Expenses");
 
-/**
- * Where the close (X) button goes. Only a form opened FROM a group returns to that group's Expenses section;
- * every other entry point (the + button, the sidebar) keeps its original destination, the dashboard. No group id is ever guessed.
- */
-export function closeTarget(sp: URLSearchParams): string {
+/** Link used by a group's own "Add expense" button. */
+export const addExpenseUrl = (groupId: string, tab: GroupTab = "Expenses") =>
+  `/expenses/new?g=${encodeURIComponent(groupId)}&from=group&tab=${tabToParam(tab)}`;
+
+/** Where the close (X) button goes; group forms preserve their source tab. */
+export function closeTarget(sp: URLSearchParams, state?: unknown): string {
   const g = sp.get("g");
-  return sp.get("from") === "group" && g ? groupExpensesUrl(g) : "/";
+  if (sp.get("from") === "group" && g) return groupTabUrl(g, tabFromParam(sp.get("tab")));
+  return returnTarget(sp, state);
 }
 
 /** Screens that take over the phone screen (adding or editing an expense). The mobile bottom navigation is hidden only on these. */
@@ -26,7 +30,7 @@ export const isFocusRoute = (pathname: string) => pathname === "/expenses/new" |
 const safeOrigin = (p: unknown): p is string => typeof p === "string" && p.startsWith("/") && !p.startsWith("//") && !p.startsWith("/expenses/");
 
 /**
- * Where saving or closing the Add Expense form returns to:
+ * Where saving the Add Expense form returns to:
  *  - opened from a group      -> that group's Expenses section
  *  - opened with the + button -> the screen the + button was pressed on (dashboard, history, ...)
  *  - anything else (direct link, reload) -> the dashboard

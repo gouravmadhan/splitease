@@ -1,26 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { addExpenseUrl, closeTarget, groupExpensesUrl, returnTarget, tabFromParam } from "../src/lib/nav";
+import { addExpenseUrl, closeTarget, groupExpensesUrl, groupTabUrl, returnTarget, tabFromParam, tabToParam } from "../src/lib/nav";
 
 const sp = (q: string) => new URLSearchParams(q);
 
 describe("Add Expense: where the close (X) button goes", () => {
-  it("opened from a group -> back to THAT group's Expenses section", () => {
+  it("opened from a group -> back to THAT group's source tab", () => {
     expect(closeTarget(sp("g=65f0c1&from=group"))).toBe("/groups/65f0c1?tab=expenses");
+    expect(closeTarget(sp("g=65f0c1&from=group&tab=members"))).toBe("/groups/65f0c1?tab=members");
+    expect(closeTarget(sp("g=65f0c1&from=group&tab=balances"))).toBe("/groups/65f0c1?tab=balances");
+    expect(closeTarget(sp("g=65f0c1&from=group&tab=settle"))).toBe("/groups/65f0c1?tab=settle");
+    expect(closeTarget(sp("g=65f0c1&from=group&tab=member-expenses"))).toBe("/groups/65f0c1?tab=member-expenses");
   });
   it("uses whichever group it was opened from, never a fixed one", () => {
     expect(closeTarget(sp("g=aaa&from=group"))).not.toBe(closeTarget(sp("g=bbb&from=group")));
     expect(closeTarget(sp("g=bbb&from=group"))).toBe("/groups/bbb?tab=expenses");
   });
-  it("other entry points keep the old behaviour (dashboard)", () => {
-    expect(closeTarget(sp(""))).toBe("/");                    // the + button / sidebar
+  it("other entry points return to their recorded screen", () => {
+    expect(closeTarget(sp(""), { from: "/" })).toBe("/");                    // the + button / sidebar
+    expect(closeTarget(sp(""), { from: "/history" })).toBe("/history");
+    expect(closeTarget(sp(""), { from: "/groups/abc?tab=balances" })).toBe("/groups/abc?tab=balances");
+  });
+  it("missing or invalid origins fall back to the dashboard", () => {
+    expect(closeTarget(sp(""))).toBe("/");
     expect(closeTarget(sp("g=abc"))).toBe("/");               // an older link that only carried g
     expect(closeTarget(sp("from=group"))).toBe("/");          // origin without a group: never guess one
     expect(closeTarget(sp("g=abc&from=somewhere"))).toBe("/");
   });
   it("the group's own Add button produces a link the close button understands", () => {
-    const url = addExpenseUrl("65f0c1");
-    expect(url).toBe("/expenses/new?g=65f0c1&from=group");
-    expect(closeTarget(new URLSearchParams(url.split("?")[1]))).toBe(groupExpensesUrl("65f0c1"));
+    const url = addExpenseUrl("65f0c1", "Members");
+    expect(url).toBe("/expenses/new?g=65f0c1&from=group&tab=members");
+    expect(closeTarget(new URLSearchParams(url.split("?")[1]))).toBe("/groups/65f0c1?tab=members");
   });
   it("ids are URL-safe", () => {
     expect(closeTarget(sp("g=a%2Fb&from=group"))).toBe("/groups/a%2Fb?tab=expenses");
@@ -40,6 +49,12 @@ describe("group tab from the URL", () => {
     expect(tabFromParam("")).toBe("Expenses");
     expect(tabFromParam("nonsense")).toBe("Expenses");
   });
+  it("maps group tabs to stable URL identifiers", () => {
+    expect(tabToParam("Members")).toBe("members");
+    expect(tabToParam("Expenses")).toBe("expenses");
+    expect(tabToParam("Member Expenses")).toBe("member-expenses");
+    expect(groupTabUrl("g1", "Balances")).toBe("/groups/g1?tab=balances");
+  });
   it("saving lands on the Expenses tab of the expense's own group", () => {
     expect(tabFromParam(new URLSearchParams(groupExpensesUrl("g1").split("?")[1]).get("tab"))).toBe("Expenses");
   });
@@ -47,7 +62,7 @@ describe("group tab from the URL", () => {
 
 describe("Add Expense: where saving or closing returns to", () => {
   const sp = (q: string) => new URLSearchParams(q);
-  it("from a group: that group's Expenses section (state is ignored)", () => {
+  it("saving from a group retains its existing Expenses destination (state is ignored)", () => {
     expect(returnTarget(sp("g=abc&from=group"), { from: "/history" })).toBe("/groups/abc?tab=expenses");
   });
   it("from the + button: back to the screen it was pressed on", () => {

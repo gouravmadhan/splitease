@@ -10,7 +10,7 @@ import { Button, inputCls } from "@/components/ui/ui";
 import { Card } from "@/components/ui/extra";
 import { SelectField } from "@/components/ui/fields";
 import { cn } from "@/lib/cn";
-import { addExpenseUrl, tabFromParam } from "@/lib/nav";
+import { addExpenseUrl, tabFromParam, tabToParam } from "@/lib/nav";
 import GroupForm from "@/features/groups/GroupForm";
 import MemberForm from "@/features/groups/MemberForm";
 import AdvanceModal from "@/features/groups/AdvanceModal";
@@ -22,8 +22,13 @@ const TABS = ["Members", "Expenses", "Member Expenses", "Balances", "Settle"] as
 
 export default function GroupDetail() {
   const { id = "" } = useParams(); const nav = useNavigate();
-  const [sp] = useSearchParams();
-  const [tab, setTab] = useState<(typeof TABS)[number]>(() => tabFromParam(sp.get("tab")));
+  const [sp, setSp] = useSearchParams();
+  const tab = tabFromParam(sp.get("tab"));
+  const setTab = (next: (typeof TABS)[number]) => {
+    const params = new URLSearchParams(sp);
+    params.set("tab", tabToParam(next));
+    setSp(params, { replace: true });
+  };
   const [editGroup, setEditGroup] = useState(false);
   const [memberDlg, setMemberDlg] = useState<{ member?: Member } | null>(null);
   const [advDlg, setAdvDlg] = useState<{ memberId: string | null } | null>(null);
@@ -57,7 +62,7 @@ export default function GroupDetail() {
       <div role="tablist" className="flex gap-1 overflow-x-auto rounded-full bg-card p-1">{TABS.map((t) => (
         <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("flex-1 shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-muted", tab === t && "bg-primary text-primary-fg")}>{t}</button>))}</div>
 
-      {tab === "Expenses" && <><Link to={addExpenseUrl(id)} className="flex items-center justify-center gap-2 rounded-chip bg-primary py-3 font-semibold text-primary-fg"><Plus size={18} /> Add expense</Link><ExpenseList groupId={id} /></>}
+      {tab === "Expenses" && <><Link to={addExpenseUrl(id, tab)} className="flex items-center justify-center gap-2 rounded-chip bg-primary py-3 font-semibold text-primary-fg"><Plus size={18} /> Add expense</Link><ExpenseList groupId={id} /></>}
       {tab === "Member Expenses" && <MemberExpenses groupId={id} />}
       {tab === "Balances" && <BalancesView groupId={id} onOpenSettle={() => setTab("Settle")} />}
       {tab === "Settle" && <SettlementsView groupId={id} />}
