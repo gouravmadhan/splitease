@@ -1,13 +1,14 @@
 import { type ReactNode } from "react";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { friendlyDate } from "@/lib/dates";
+import { DropdownSelect } from "./fields";
 
-const OVERLAY = "absolute inset-0 h-full w-full cursor-pointer opacity-0 [&>option]:bg-card [&>option]:text-ink";
+const OVERLAY = "absolute inset-0 h-full w-full cursor-pointer opacity-0";
 
 /**
- * Compact tile: small label with icon on top, current value below. The REAL native control (select / date) is laid invisibly over the
- * whole tile, so one tap opens the phone's own picker and screen readers still get a proper labelled control.
+ * Compact tile: small label with icon on top, current value below. The control is laid invisibly over the whole tile,
+ * so one tap opens its picker and screen readers still get a proper labelled control.
  */
 export function ChipTile({ icon, label, display, placeholder, accent, className, children }: {
   icon: ReactNode; label: string; display: string; placeholder: string; accent?: ReactNode; className?: string; children: ReactNode;
@@ -27,11 +28,11 @@ export function ChipSelect({ icon, label, placeholder, value, options, onChange,
 }) {
   const shown = options.find((o) => o.value === value)?.label ?? "";
   return (
-    <ChipTile icon={icon} label={label} display={shown} placeholder={placeholder} accent={accent} className={className}>
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={OVERLAY}>
-        <option value="" disabled>{placeholder}</option>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
+    <ChipTile icon={icon} label={label} display={shown} placeholder={placeholder} accent={accent}
+      className={cn("pr-8", className)}>
+      <ChevronDown size={14} aria-hidden className="absolute bottom-2.5 right-3 text-muted" />
+      <DropdownSelect label={label} placeholder={placeholder} value={value} onChange={onChange} options={options}
+        triggerContent={shown || placeholder} triggerClassName={OVERLAY} />
     </ChipTile>
   );
 }

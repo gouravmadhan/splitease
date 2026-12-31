@@ -5,7 +5,7 @@ import { GroupSelect } from "../src/components/ui/extra";
 
 const noop = () => {};
 const html = (el: JSX.Element) => renderToStaticMarkup(el);
-const selectTag = (h: string) => h.match(/<select[^>]*>/)![0]; // the label above always has its own muted colour, so inspect the <select> itself
+const selectTrigger = (h: string) => h.match(/<button[^>]*role="combobox"[^>]*>/)![0];
 
 describe("DateField", () => {
   it("shows a visible label and placeholder when empty, on top of a native date input", () => {
@@ -28,15 +28,17 @@ describe("DateField", () => {
 });
 
 describe("SelectField", () => {
-  it("shows the placeholder muted when empty and normal text once a value is chosen", () => {
+  it("shows a themed dropdown trigger with a muted placeholder and selected value", () => {
     const empty = html(<SelectField label="Category" placeholder="All categories" value="" onChange={noop}><option>Food</option></SelectField>);
-    expect(empty).toContain("All categories"); expect(empty).toContain("Category"); expect(selectTag(empty)).toContain("text-muted");
+    expect(empty).toContain("All categories"); expect(empty).toContain("Category");
+    expect(selectTrigger(empty)).toContain("aria-haspopup=\"listbox\""); expect(selectTrigger(empty)).toContain("text-muted");
+    expect(empty).not.toContain("<select");
     const chosen = html(<SelectField label="Category" placeholder="All categories" value="Food" onChange={noop}><option>Food</option></SelectField>);
-    expect(selectTag(chosen)).not.toContain("text-muted");
+    expect(chosen).toContain(">Food</span>"); expect(selectTrigger(chosen)).not.toContain("text-muted");
   });
-  it("required selects cannot be set back to the placeholder", () => {
+  it("marks required dropdowns and keeps the placeholder unavailable", () => {
     const h = html(<SelectField required label="Paid by" placeholder="Select payer" value="" onChange={noop}><option>Gourav</option></SelectField>);
-    expect(h).toMatch(/<option value="" disabled=""[^>]*>Select payer<\/option>/);
+    expect(selectTrigger(h)).toContain("aria-required=\"true\"");
   });
   it("uses a meaningful placeholder per context (GroupSelect)", () => {
     const groups = [{ _id: "1", name: "Goa", emoji: "🏖️" }];

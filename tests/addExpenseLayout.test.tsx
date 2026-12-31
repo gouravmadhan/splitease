@@ -34,9 +34,10 @@ describe("which screens hide the mobile bottom navigation", () => {
 
 describe("tap-tiles (Category / Date / Paid by)", () => {
   const sel = renderToStaticMarkup(<ChipSelect icon={<i />} label="Paid by" placeholder="Select" value="b" onChange={() => {}} options={[{ value: "a", label: "Gourav" }, { value: "b", label: "Manya" }]} />);
-  it("show a visible label and the chosen value, with the real native select laid over the tile", () => {
+  it("show a visible label and the chosen value, with an accessible custom dropdown over the tile", () => {
     expect(sel).toContain("Paid by"); expect(sel).toContain("Manya");
-    expect(sel).toContain("<select"); expect(sel).toContain('aria-label="Paid by"'); expect(sel).toContain("opacity-0");
+    expect(sel).toContain('role="combobox"'); expect(sel).toContain('aria-label="Paid by"'); expect(sel).toContain("opacity-0");
+    expect(sel).not.toContain("<select");
   });
   it("use the same surface as the app's inputs (one look everywhere)", () => {
     expect(sel).toContain("bg-page/40"); expect(sel).toContain("border-line"); expect(sel).toContain("rounded-chip");
