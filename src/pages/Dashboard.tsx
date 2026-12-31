@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { fmtDate, useActiveGroup, useScope } from "@/lib/hooks";
 import { formatINR } from "@/lib/money";
 import { useWidgets } from "@/lib/widgets";
+import { groupExpensesUrl } from "@/lib/nav";
 import type { HistoryItem, Slice } from "@/lib/types";
 import { Card, TxBadge } from "@/components/ui/extra";
 import { Bars, Donut } from "@/components/charts/charts";
@@ -65,8 +66,16 @@ export default function Dashboard() {
 
   const right = (
     <div className="flex flex-col gap-3 [&>*]:flex-1">
-      {stats.map((s) => s.k === "count" && !all && active
+      {stats.map((s) => s.k === "count" && all
+        ? <Link key={s.k} to="/groups" aria-label="Open groups" className="block rounded-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <StatPill label={s.label} value={s.value} tone={s.tone} icon={s.icon} showArrow />
+          </Link>
+        : s.k === "count" && active
         ? <Link key={s.k} to={`/groups/${encodeURIComponent(active._id)}?tab=members`} aria-label={`Open ${active.name} members`} className="block rounded-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <StatPill label={s.label} value={s.value} tone={s.tone} icon={s.icon} showArrow />
+          </Link>
+        : s.k === "totalExpenses" && !all && active
+        ? <Link key={s.k} to={groupExpensesUrl(active._id)} aria-label={`Open ${active.name} expenses`} className="block rounded-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
             <StatPill label={s.label} value={s.value} tone={s.tone} icon={s.icon} showArrow />
           </Link>
         : <StatPill key={s.k} label={s.label} value={s.value} tone={s.tone} icon={s.icon} />)}

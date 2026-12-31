@@ -94,6 +94,16 @@ describe("Add Expense and the Edit dialog share one look", () => {
   });
 });
 
+describe("dashboard summary navigation", () => {
+  it("opens the selected group's expenses and the Groups page from the respective stats", () => {
+    const dashboard = src("pages/Dashboard.tsx");
+    expect(dashboard).toContain('s.k === "totalExpenses" && !all && active');
+    expect(dashboard).toContain("to={groupExpensesUrl(active._id)}");
+    expect(dashboard).toContain('s.k === "count" && all');
+    expect(dashboard).toContain('to="/groups" aria-label="Open groups"');
+  });
+});
+
 describe("compact header strip and nav", () => {
   afterEach(() => vi.unstubAllGlobals());
   const render = (path: string) => {
@@ -117,7 +127,10 @@ describe("people sharing the expense", () => {
   const people = (n: number) => Array.from({ length: n }, (_, i) => ({ _id: `m${i}`, name: `Person ${i + 1}` }));
   it("a long list scrolls inside a limited-height area instead of making the form taller; nobody is dropped", () => {
     const h = renderToStaticMarkup(<ParticipantChips members={people(14)} selected={["m0"]} onToggle={() => {}} />);
-    expect(h).toContain("max-h-24"); expect(h).toContain("overflow-y-auto"); expect(h).toContain("overscroll-contain");
+    expect(h).toContain("flex-nowrap"); expect(h).toContain("overflow-x-auto"); expect(h).toContain("overscroll-x-contain");
+    expect(h).toContain("scrollbar-hidden");
+    expect(h).toContain("lg:flex-wrap"); expect(h).toContain("max-h-24"); expect(h).toContain("lg:overflow-y-auto");
+    expect(h).toContain("shrink-0 whitespace-nowrap");
     for (let i = 1; i <= 14; i++) expect(h).toContain(`Person ${i}<`);
   });
   it("shows who is selected and is a labelled group", () => {
