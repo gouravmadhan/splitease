@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { fmtDate, useActiveGroup, useScope } from "@/lib/hooks";
 import { formatINR } from "@/lib/money";
 import { useWidgets } from "@/lib/widgets";
-import { groupExpensesUrl } from "@/lib/nav";
+import { dashboardDetailUrl, groupExpensesUrl } from "@/lib/nav";
 import type { HistoryItem, Slice } from "@/lib/types";
 import { Card, TxBadge } from "@/components/ui/extra";
 import { Bars, Donut } from "@/components/charts/charts";
@@ -76,6 +76,10 @@ export default function Dashboard() {
           </Link>
         : s.k === "totalExpenses" && !all && active
         ? <Link key={s.k} to={groupExpensesUrl(active._id)} aria-label={`Open ${active.name} expenses`} className="block rounded-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <StatPill label={s.label} value={s.value} tone={s.tone} icon={s.icon} showArrow />
+          </Link>
+        : (s.k === "paid" || s.k === "owe" || s.k === "owed") && (all || active)
+        ? <Link key={s.k} to={dashboardDetailUrl(s.k, all ? undefined : active?._id)} aria-label={`Open ${s.label} details`} className="block rounded-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
             <StatPill label={s.label} value={s.value} tone={s.tone} icon={s.icon} showArrow />
           </Link>
         : <StatPill key={s.k} label={s.label} value={s.value} tone={s.tone} icon={s.icon} />)}

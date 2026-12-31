@@ -12,6 +12,10 @@ export const groupTabUrl = (groupId: string, tab: GroupTab) => `/groups/${encode
 /** The group's Expenses section. */
 export const groupExpensesUrl = (groupId: string) => groupTabUrl(groupId, "Expenses");
 
+export type DashboardDetail = "paid" | "owe" | "owed";
+export const dashboardDetailUrl = (detail: DashboardDetail, groupId?: string) =>
+  `/dashboard/${detail}${groupId ? `?groupId=${encodeURIComponent(groupId)}` : ""}`;
+
 /** Link used by a group's own "Add expense" button. */
 export const addExpenseUrl = (groupId: string, tab: GroupTab = "Expenses") =>
   `/expenses/new?g=${encodeURIComponent(groupId)}&from=group&tab=${tabToParam(tab)}`;

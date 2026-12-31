@@ -101,6 +101,8 @@ describe("dashboard summary navigation", () => {
     expect(dashboard).toContain("to={groupExpensesUrl(active._id)}");
     expect(dashboard).toContain('s.k === "count" && all');
     expect(dashboard).toContain('to="/groups" aria-label="Open groups"');
+    expect(dashboard).toContain("dashboardDetailUrl(s.k, all ? undefined : active?._id)");
+    expect(src("App.tsx")).toContain('path="dashboard/:metric" element={<DashboardDetail />}');
   });
 });
 

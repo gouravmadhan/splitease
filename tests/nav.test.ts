@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addExpenseUrl, closeTarget, groupExpensesUrl, groupTabUrl, returnTarget, tabFromParam, tabToParam } from "../src/lib/nav";
+import { addExpenseUrl, closeTarget, dashboardDetailUrl, groupExpensesUrl, groupTabUrl, returnTarget, tabFromParam, tabToParam } from "../src/lib/nav";
 
 const sp = (q: string) => new URLSearchParams(q);
 
@@ -57,6 +57,14 @@ describe("group tab from the URL", () => {
   });
   it("saving lands on the Expenses tab of the expense's own group", () => {
     expect(tabFromParam(new URLSearchParams(groupExpensesUrl("g1").split("?")[1]).get("tab"))).toBe("Expenses");
+  });
+});
+
+describe("dashboard detail URLs", () => {
+  it("preserves the selected-group scope and leaves all-groups scope unfiltered", () => {
+    expect(dashboardDetailUrl("paid", "g1")).toBe("/dashboard/paid?groupId=g1");
+    expect(dashboardDetailUrl("owe", "a/b")).toBe("/dashboard/owe?groupId=a%2Fb");
+    expect(dashboardDetailUrl("owed")).toBe("/dashboard/owed");
   });
 });
 

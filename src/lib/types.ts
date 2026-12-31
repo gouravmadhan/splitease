@@ -4,7 +4,7 @@ export type Advance = { _id: string; memberId: string; toMemberId?: string; give
 export type Expense = { _id: string; groupId: string; title: string; amountPaise: number; category: string; date: string; paidBy: "member" | "pool"; paidByMemberId?: string; shares: { memberId: string; sharePaise: number }[]; description?: string; paidByName?: string; participantCount?: number };
 export type Pay = { fromMemberId: string; toMemberId: string; fromName: string; toName: string; amountPaise: number };
 export type Balances = {
-  rows: { memberId: string; name: string; sharePaise: number; advancePaise: number; paidPaise: number; balancePaise: number }[];
+  rows: { memberId: string; name: string; sharePaise: number; advancePaise: number; paidPaise: number; settledOutPaise: number; settledInPaise: number; balancePaise: number }[];
   poolRemainingPaise: number; totalExpensesPaise: number; legacyAdvances: { count: number; totalPaise: number };
   suggestions: Pay[]; simplified: Pay[];
   plan: { totalToSettlePaise: number; settledPaise: number; standardCount: number; simplifiedCount: number };

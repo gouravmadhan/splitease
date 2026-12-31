@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api";
 import AuthGate from "@/features/auth/AuthGate";
 import AppShell from "@/components/layout/AppShell";
 import Dashboard from "@/pages/Dashboard";
+import DashboardDetail from "@/pages/DashboardDetail";
 import AddExpense from "@/pages/AddExpense";
 import GroupScoped from "@/pages/GroupScoped";
 import { BalancesView, SettlementsView } from "@/features/balances/BalancePanels";
@@ -24,6 +25,7 @@ export default function App() {
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<Dashboard />} />
+            <Route path="dashboard/:metric" element={<DashboardDetail />} />
             <Route path="groups" element={<Groups />} />
             <Route path="groups/:id" element={<GroupDetail />} />
             <Route path="expenses/new" element={<AddExpense />} />
