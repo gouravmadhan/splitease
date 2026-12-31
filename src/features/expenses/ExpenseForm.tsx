@@ -30,11 +30,10 @@ export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, 
   const members = gd?.members ?? [];
   const [f, setF] = useState({ amount: "", title: "", category: "Food", date: today(), paidBy: "", note: "" });
   const [parts, setParts] = useState<string[]>([]);
-  // Auto-detect only runs while the user hasn't picked a category by hand. Opening an existing expense never changes its category.
-  const [catTouched, setCatTouched] = useState(false);
+  // Title detection applies to new edits; opening an existing expense never changes its category.
   const [autoCat, setAutoCat] = useState(false);
   const onTitle = (title: string) => {
-    const c = catTouched ? null : detectCategory(title);
+    const c = detectCategory(title);
     setF((p) => ({ ...p, title, ...(c ? { category: c } : {}) }));
     if (c) setAutoCat(true);
   };
@@ -85,7 +84,7 @@ export default function ExpenseForm({ expenseId: eid, groupId: initial, onDone, 
         <div className={undefined}>
         <ChipSelect icon={<Shapes size={12} />} label="Category" placeholder="Select" value={f.category}
           accent={autoCat ? <Sparkles size={11} aria-label="Auto-detected from the title" /> : undefined}
-          options={CATEGORIES.map((c) => ({ value: c, label: c }))} onChange={(v) => { setCatTouched(true); setAutoCat(false); setF({ ...f, category: v }); }} /></div>
+          options={CATEGORIES.map((c) => ({ value: c, label: c }))} onChange={(v) => { setAutoCat(false); setF({ ...f, category: v }); }} /></div>
         <div className={undefined}>        <ChipDate label="Date" placeholder="Select" value={f.date} today={today()} onChange={(v) => setF({ ...f, date: v })} /></div>
         <div className={cn(w && "lg:col-span-2")}>        <ChipSelect icon={<Wallet size={12} />} label="Paid by" placeholder="Select" value={f.paidBy}
           options={[...members.map((m) => ({ value: m._id, label: m.name })), { value: "pool", label: "Advance pool" }]} onChange={(v) => setF({ ...f, paidBy: v })} /></div>

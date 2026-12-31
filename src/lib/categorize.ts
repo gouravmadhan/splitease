@@ -9,9 +9,19 @@ export type CategoryRule = { category: string; keywords: Keyword[] };
 // Array order is the last tie-break priority.
 export const CATEGORY_RULES: CategoryRule[] = [
   { category: "Fuel", keywords: ["petrol", "diesel", "fuel"] },
-  { category: "Food", keywords: ["lunch", "dinner", "breakfast", "dhaba", "restaurant", "cafe", "food"] },
+  { category: "Food", keywords: [
+    "lunch", "dinner", "breakfast", "dhaba", "restaurant", "cafe", "food", "khana", "khaana", "khanna",
+    "pizza", "burger", "hamburger", "kachori", "dhokla", "dhokhla", "biryani", "biriyani", "pulao",
+    "samosa", "vada pav", "pav bhaji", "dosa", "idli", "uttapam", "paratha", "roti", "naan", "thali",
+    "chaat", "panipuri", "golgappa", "poha", "upma", "noodles", "pasta", "sandwich", "fries", "momos",
+    "maggi", "snack", "tea", "chai", "coffee", "juice", "ice cream", "dessert", "sweet", "mithai",
+  ] },
   { category: "Stay", keywords: ["stay", "hotel", "room", "accommodation"] },
-  { category: "Travel", keywords: ["auto", "rickshaw", "cab", "taxi", "traveller", "travel", "bus", "train", "railway", "metro"] },
+  { category: "Travel", keywords: [
+    "auto", "rickshaw", "cab", "taxi", "traveller", "travel", "bus", "train", "railway", "metro",
+    "toll", "toll plaza", "toll booth", "road toll", "highway toll", "bridge toll", "fastag", "fast tag",
+    "parking", "parking fee", "parking charge", "parking ticket", "valet parking",
+  ] },
   { category: "Donation", keywords: ["donation", "donate", "donated", "charity", "charitable", "fundraising", "temple donation", "mandir donation",
     "religious donation", "ngo", "seva", "chanda", { word: "contribution", weak: true }] },
 ];
